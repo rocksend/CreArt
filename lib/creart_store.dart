@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 class Artwork {
   final String id;
+  final String ownerUid;
   final String title;
   final String creator;
   final String category;
@@ -23,9 +25,10 @@ class Artwork {
   String status;
 
   Artwork({
-    required this.id,
-    required this.title,
-    required this.creator,
+  required this.id,
+  required this.ownerUid,
+  required this.title,
+  required this.creator,
     required this.category,
     required this.description,
     this.imageUrl,
@@ -40,6 +43,7 @@ class Artwork {
 
   Map<String, dynamic> toMap() {
     return {
+      "ownerUid": ownerUid,
       "title": title,
       "creator": creator,
       "category": category,
@@ -63,8 +67,9 @@ class Artwork {
     final rawImageUrl = data['imageUrl'];
 
     return Artwork(
-      id: docId,
-      title: data['title'] ?? '',
+  id: docId,
+  ownerUid: data['ownerUid'] ?? '',
+  title: data['title'] ?? '',
       creator: data['creator'] ?? '',
       category: data['category'] ?? 'Lainnya',
       description: data['description'] ?? '',
@@ -94,10 +99,12 @@ class CreArtStore extends ChangeNotifier {
 
   final _artworksRef =
       FirebaseFirestore.instance.collection('artworks');
-
+final _notificationsRef =
+    FirebaseFirestore.instance.collection('notifications');
   String userName = 'Ardiansyah';
   String username = 'ardiansyahganteng';
   String email = 'ardi@email.com';
+  Map<String, dynamic>? moderationData;
   String bio =
       'Merekam cerita kota lewat garis dan warna. '
       'Selalu mencari sudut pandang baru.';
@@ -123,7 +130,19 @@ class CreArtStore extends ChangeNotifier {
       notifyListeners();
     });
   }
+Future<void> loadModerationData() async {
+  final currentUser = FirebaseAuth.instance.currentUser;
 
+  if (currentUser == null) return;
+
+  final doc = await FirebaseFirestore.instance
+      .collection('users')
+      .doc(currentUser.uid)
+      .get();
+
+  moderationData = doc.data();
+  notifyListeners();
+}
   Future<String> _uploadToCloudinary(File imageFile) async {
     final uri = Uri.parse(
       'https://api.cloudinary.com/v1_1/'
@@ -179,10 +198,17 @@ class CreArtStore extends ChangeNotifier {
           await _uploadToCloudinary(imageFile);
     }
 
-    final newArt = Artwork(
-      id: '',
-      title: title,
-      creator: userName,
+    final currentUser = FirebaseAuth.instance.currentUser;
+
+if (currentUser == null) {
+  throw Exception('Kamu harus login untuk membuat postingan.');
+}
+
+final newArt = Artwork(
+  id: '',
+  ownerUid: currentUser.uid,
+  title: title,
+  creator: userName,
       category: category,
       description: description,
       imageUrl: uploadedImageUrl,
@@ -253,8 +279,12 @@ class CreArtStore extends ChangeNotifier {
     }
   }
 
-  // Soft delete artwork melalui Firebase
-  Future<bool> deleteArtwork(String id) async {
+  
+  // Soft delete artwork melalui Firebase + notifikasi moderasi
+  Future<bool> deleteArtwork(
+    String id, {
+    String moderationMessage = 'Postingan kamu dihapus oleh Admin karena tidak sesuai pedoman komunitas CreArt.',
+  }) async {
     final artwork = getArtworkById(id);
 
     if (artwork == null || artwork.status == 'terhapus') {
@@ -269,12 +299,37 @@ class CreArtStore extends ChangeNotifier {
       artwork.status = 'terhapus';
       notifyListeners();
 
+      // Kirim notifikasi kepada pemilik postingan
+      if (artwork.ownerUid.isNotEmpty) {
+        await sendModerationNotification(
+          userId: artwork.ownerUid,
+          artworkId: artwork.id,
+          message: moderationMessage,
+        );
+      }
+
       return true;
     } catch (e) {
       return false;
     }
   }
 
+// Mengirim notifikasi moderasi kepada pemilik postingan
+Future<void> sendModerationNotification({
+  required String userId,
+  required String artworkId,
+  required String message,
+}) async {
+  await _notificationsRef.add({
+    'userId': userId,
+    'artworkId': artworkId,
+    'title': 'Pemberitahuan Moderasi',
+    'message': message,
+    'type': 'moderation',
+    'isRead': false,
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+}
   // Menambahkan komentar lokal
   void addComment(String comment) {
     if (comment.trim().isEmpty) return;

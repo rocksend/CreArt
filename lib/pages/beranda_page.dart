@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import '../creart_store.dart';
 import 'detail_postingan_page.dart';
-
+import 'notifikasi_page.dart';
 class BerandaPage extends StatefulWidget {
   const BerandaPage({super.key});
 
@@ -24,7 +24,11 @@ class _BerandaPageState extends State<BerandaPage> {
     'Desain',
     'Digital Art',
   ];
-
+@override
+void initState() {
+  super.initState();
+  _store.loadModerationData();
+}
   @override
   void dispose() {
     _searchController.dispose();
@@ -41,11 +45,18 @@ class _BerandaPageState extends State<BerandaPage> {
         ),
         centerTitle: false,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none),
-            onPressed: () {},
-          ),
-        ],
+  IconButton(
+    icon: const Icon(Icons.notifications_none),
+    onPressed: () {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const NotifikasiPage(),
+        ),
+      );
+    },
+  ),
+],
       ),
       body: AnimatedBuilder(
         animation: _store,
@@ -80,15 +91,23 @@ class _BerandaPageState extends State<BerandaPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Halo, ${_store.userName}.',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+  Text(
+    'Halo, ${_store.userName}.',
+    style: const TextStyle(
+      fontSize: 24,
+      fontWeight: FontWeight.bold,
+    ),
+  ),
+
+  if (_store.moderationData != null &&
+      (_store.moderationData!['status'] ?? 'active') != 'active')
+    _buildModerationBanner(_store.moderationData!),
+
+  const SizedBox(height: 4),
                 const SizedBox(height: 4),
+                
                 const Text(
+                  
                   'Temukan ide untuk karya berikutnya.',
                   style: TextStyle(
                     fontSize: 14,
@@ -491,4 +510,60 @@ class _BerandaPageState extends State<BerandaPage> {
       ),
     );
   }
+  Widget _buildModerationBanner(Map<String, dynamic> moderation) {
+  final status = moderation['status'];
+  final reason = moderation['moderationReason'] ?? '-';
+  final duration = moderation['moderationDuration'] ?? '-';
+  final endDate = moderation['moderationEndDate'];
+
+  String statusText;
+  String restrictionText;
+
+  if (status == 'needs_attention') {
+    statusText = 'Perlu Perhatian';
+    restrictionText =
+        'Selama periode ini, Anda sementara tidak dapat mengunggah postingan.';
+  } else if (status == 'sanctioned') {
+    statusText = 'Disanksi';
+    restrictionText =
+        'Fitur unggah, like, komentar, dan simpan sementara dibatasi.';
+  } else {
+    statusText = 'Suspensi';
+    restrictionText =
+        'Akses akun Anda sementara dibatasi selama masa suspensi.';
+  }
+
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    margin: const EdgeInsets.only(bottom: 20),
+    decoration: BoxDecoration(
+      color: Colors.orange.shade50,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Colors.orange.shade200),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '⚠️ Pemberitahuan Akun',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text('Akun Anda sedang dalam status $statusText'),
+        const SizedBox(height: 8),
+        Text('Alasan: $reason'),
+        Text('Durasi: $duration hari'),
+        Text(
+          'Berlaku hingga: ${endDate != null ? endDate.toDate().toString().substring(0, 10) : '-'}',
+        ),
+        const SizedBox(height: 8),
+        Text(restrictionText),
+      ],
+    ),
+  );
+}
 }

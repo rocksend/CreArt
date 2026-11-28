@@ -1,15 +1,15 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'firebase_options.dart';
-import 'pages/login_page.dart';
+import 'pages/auth_gate.dart';
 
 void main() async {
+  // Wajib dipanggil sebelum inisialisasi async service
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  // Inisialisasi Firebase menggunakan file konfigurasi yang baru dibuat
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   runApp(const CreArtApp());
 }
@@ -46,22 +46,15 @@ class CreArtApp extends StatelessWidget {
           ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(
-              color: Color(0xFFE9E3F0),
-            ),
+            borderSide: const BorderSide(color: Color(0xFFE9E3F0)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(
-              color: Color(0xFFE9E3F0),
-            ),
+            borderSide: const BorderSide(color: Color(0xFFE9E3F0)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(
-              color: Color(0xFF7052C8),
-              width: 1.5,
-            ),
+            borderSide: const BorderSide(color: Color(0xFF7052C8), width: 1.5),
           ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
@@ -82,7 +75,7 @@ class CreArtApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const LoginPage(),
+      home: const AuthGate(),
     );
   }
 }
