@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-import 'pages/login_page.dart';
+import 'pages/auth_gate.dart';
 
 void main() async {
-  // Wajib dipanggil sebelum inisialisasi async service
   WidgetsFlutterBinding.ensureInitialized();
-  
-  // Inisialisasi Firebase menggunakan file konfigurasi yang baru dibuat
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-
   runApp(const CreArtApp());
 }
 
@@ -26,44 +22,55 @@ class CreArtApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF7052C8),
-          primary: const Color(0xFF7052C8),
-          secondary: const Color(0xFFE98263),
-          surface: const Color(0xFFFFFCF8),
+          seedColor: const Color(0xFF5B4BDB),
+          primary: const Color(0xFF5B4BDB),
+          secondary: const Color(0xFFE95D8E),
+          surface: const Color(0xFFF8F7FC),
         ),
-        scaffoldBackgroundColor: const Color(0xFFFFFCF8),
+        scaffoldBackgroundColor: const Color(0xFFF8F7FC),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFFFFCF8),
-          foregroundColor: Color(0xFF29243A),
+          backgroundColor: Color(0xFFF8F7FC),
+          foregroundColor: Color(0xFF1E1B3A),
           surfaceTintColor: Colors.transparent,
           elevation: 0,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: Colors.white,
+          fillColor: const Color(0xFFF6F5FB),
+          hintStyle: const TextStyle(color: Color(0xFF9C97AD), fontSize: 14),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
-            vertical: 14,
+            vertical: 15,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE9E3F0)),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFEAE6F3)),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFFE9E3F0)),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFEAE6F3)),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: Color(0xFF7052C8), width: 1.5),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF5B4BDB), width: 1.5),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF5B4BDB),
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF7052C8),
+            backgroundColor: const Color(0xFF5B4BDB),
             foregroundColor: Colors.white,
+            elevation: 0,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
             ),
           ),
         ),
@@ -72,11 +79,11 @@ class CreArtApp extends StatelessWidget {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
         ),
       ),
-      home: const LoginPage(),
+      home: const AuthGate(),
     );
   }
 }

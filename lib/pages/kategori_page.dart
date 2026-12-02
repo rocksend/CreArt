@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../creart_store.dart';
+import 'detail_postingan_page.dart';
+
 class KategoriPage extends StatefulWidget {
   const KategoriPage({super.key});
 
@@ -8,152 +11,678 @@ class KategoriPage extends StatefulWidget {
 }
 
 class _KategoriPageState extends State<KategoriPage> {
-  String _selectedCategory = 'Ilustrasi';
+  static const _categories = [
+    _CategoryInfo(
+      name: 'Semua',
+      unitLabel: 'karya seni',
+      icon: Icons.grid_view_rounded,
+      accentColor: Color(0xFF5B4BDB),
+      tintColor: Color(0xFFEDE9FD),
+    ),
+    _CategoryInfo(
+      name: 'Ilustrasi',
+      unitLabel: 'sketsa & komik',
+      icon: Icons.brush_rounded,
+      accentColor: Color(0xFFE95D8E),
+      tintColor: Color(0xFFFCE9F1),
+    ),
+    _CategoryInfo(
+      name: 'Fotografi',
+      unitLabel: 'momen visual',
+      icon: Icons.camera_alt_rounded,
+      accentColor: Color(0xFF3E6AE1),
+      tintColor: Color(0xFFEBF1FD),
+    ),
+    _CategoryInfo(
+      name: 'Desain',
+      unitLabel: 'identitas & tipografi',
+      icon: Icons.auto_awesome_rounded,
+      accentColor: Color(0xFF7B52E8),
+      tintColor: Color(0xFFF1ECFD),
+    ),
+    _CategoryInfo(
+      name: 'Digital Art',
+      unitLabel: 'lukisan digital',
+      icon: Icons.palette_rounded,
+      accentColor: Color(0xFFD9468F),
+      tintColor: Color(0xFFFBE9F3),
+    ),
+    _CategoryInfo(
+      name: 'Lainnya',
+      unitLabel: 'eksplorasi',
+      icon: Icons.view_in_ar_rounded,
+      accentColor: Color(0xFF5C6B8A),
+      tintColor: Color(0xFFEEF1F6),
+    ),
+  ];
+
+  final _searchController = TextEditingController();
+  String _selectedCategory = 'Semua';
+  String _searchQuery = '';
+  String _selectedSort = 'Populer';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final store = CreArtStore.instance;
+    final primary = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Jelajahi kategori', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-        actions: [
-          IconButton(icon: const Icon(Icons.notifications_none), onPressed: () {}),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Ikuti rasa ingin tahumu.', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            const Text('Temukan karya dari beragam sudut seni.', style: TextStyle(color: Colors.grey)),
-            const SizedBox(height: 20),
-            // Search Bar
-            TextField(
-              decoration: InputDecoration(
-                hintText: 'Cari kategori, karya, atau kreator',
-                prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.grey.shade300)),
+      backgroundColor: const Color(0xFFF8F7FC),
+      body: SafeArea(
+        child: AnimatedBuilder(
+          animation: store,
+          builder: (context, child) {
+            final allActive = store.activeArtworks;
+            final query = _searchQuery.toLowerCase();
+
+            final visibleCategories = _categories.where((category) {
+              return query.isEmpty ||
+                  category.name.toLowerCase().contains(query) ||
+                  category.unitLabel.toLowerCase().contains(query);
+            }).toList();
+
+            final visibleArtworks = allActive.where((artwork) {
+              final matchesCategory = _selectedCategory == 'Semua' ||
+                  artwork.category.toLowerCase() ==
+                      _selectedCategory.toLowerCase();
+              final matchesSearch = query.isEmpty ||
+                  artwork.title.toLowerCase().contains(query) ||
+                  artwork.creator.toLowerCase().contains(query) ||
+                  artwork.category.toLowerCase().contains(query);
+              return matchesCategory && matchesSearch;
+            }).toList();
+
+            if (_selectedSort == 'Populer') {
+              visibleArtworks.sort((a, b) => b.likes.compareTo(a.likes));
+            } else if (_selectedSort == 'Terbaru') {
+              visibleArtworks.sort(
+                (a, b) => b.createdAt.compareTo(a.createdAt),
+              );
+            }
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Pill EKSPLORASI KARYA
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1EEFC),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.explore_rounded,
+                          size: 13,
+                          color: primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'EKSPLORASI KARYA',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                            color: primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Jelajahi Kategori',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1E1B3A),
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Temukan karya berdasarkan bidang & medium seni favoritmu dari para kreator Indonesia.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF7B768C),
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Search Bar + Filter
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFEDE9F8)),
+                          ),
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (value) =>
+                                setState(() => _searchQuery = value.trim()),
+                            decoration: InputDecoration(
+                              hintText: 'Cari kategori, karya, atau kreator...',
+                              hintStyle: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF9C97AD),
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.search_rounded,
+                                color: Color(0xFF7B768C),
+                                size: 20,
+                              ),
+                              suffixIcon: _searchQuery.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Hapus pencarian',
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                      ),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() => _searchQuery = '');
+                                      },
+                                    ),
+                              filled: true,
+                              fillColor: Colors.transparent,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 13,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFEDE9F8)),
+                        ),
+                        child: Icon(
+                          Icons.tune_rounded,
+                          color: primary,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Header Kategori Seni
+                  Row(
+                    children: [
+                      const Text(
+                        'Kategori Seni',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1E1B3A),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1EEFC),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${visibleCategories.length} Kategori Utama',
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF7B768C),
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () =>
+                            setState(() => _selectedCategory = 'Semua'),
+                        child: Text(
+                          'Lihat Semua',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (visibleCategories.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: Text(
+                          'Kategori tidak ditemukan.',
+                          style: TextStyle(color: Color(0xFF8C86A0)),
+                        ),
+                      ),
+                    )
+                  else
+                    GridView.builder(
+                      itemCount: visibleCategories.length,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 1.55,
+                      ),
+                      itemBuilder: (context, index) {
+                        final category = visibleCategories[index];
+                        final count = category.name == 'Semua'
+                            ? allActive.length
+                            : allActive
+                                .where(
+                                  (artwork) =>
+                                      artwork.category.toLowerCase() ==
+                                      category.name.toLowerCase(),
+                                )
+                                .length;
+                        return _buildCategoryCard(category, count);
+                      },
+                    ),
+                  const SizedBox(height: 26),
+
+                  // Header Karya Terbaru + Sort Tabs
+                  Text(
+                    _selectedCategory == 'Semua'
+                        ? 'Karya Terbaru'
+                        : 'Karya $_selectedCategory',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1E1B3A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Menampilkan ${visibleArtworks.length} karya pilihan',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF8C86A0),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: ['Populer', 'Terbaru', 'Kurasi'].map((tab) {
+                      final isSelected = _selectedSort == tab;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => setState(() => _selectedSort = tab),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? primary
+                                  : const Color(0xFFF1EEFC),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              tab,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFF5D5773),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+
+                  if (store.isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (visibleArtworks.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Center(
+                        child: Text(
+                          _searchQuery.isEmpty
+                              ? 'Belum ada karya di kategori ini.'
+                              : 'Tidak ada karya yang cocok dengan pencarian.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFF8C86A0)),
+                        ),
+                      ),
+                    )
+                  else
+                    GridView.builder(
+                      itemCount: visibleArtworks.length,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 14,
+                        childAspectRatio: 0.72,
+                      ),
+                      itemBuilder: (context, index) => _buildArtworkCard(
+                        context,
+                        store,
+                        visibleArtworks[index],
+                      ),
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: 20),
-            // List Kategori
-            _buildCategoryItem(
-              'Ilustrasi',
-              'Sketsa, karakter, dan cerita visual',
-              Icons.draw_outlined,
-            ),
-            _buildCategoryItem(
-              'Fotografi',
-              'Momen dari sudut pandang',
-              Icons.camera_alt_outlined,
-            ),
-            _buildCategoryItem(
-              'Desain',
-              'Bentuk, tata letak, dan identitas',
-              Icons.auto_awesome_outlined,
-            ),
-            _buildCategoryItem(
-              'Digital Art',
-              'Eksperimen seni digital',
-              Icons.palette_outlined,
-            ),
-            _buildCategoryItem(
-              'Lainnya',
-              'Tulisan dan bentuk kreatif lainnya',
-              Icons.more_horiz,
-            ),
-            const SizedBox(height: 24),
-            // Section Pilihan
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Pilihan $_selectedCategory',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                TextButton(onPressed: () {}, child: const Text('Lihat semua', style: TextStyle(color: Colors.grey, fontSize: 12))),
-              ],
-            ),
-            // Grid Pilihan
-            Row(
-              children: [
-                Expanded(child: _buildGridItem(context, 'Senja di Kota', '24')),
-                const SizedBox(width: 16),
-                Expanded(child: _buildGridItem(context, 'Kebun Imaji', '41')),
-              ],
-            )
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildCategoryItem(String title, String subtitle, IconData icon) {
-    final isSelected = _selectedCategory == title;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFF5F0FC) : Colors.white,
-        border: Border.all(
-          color: isSelected
-              ? const Color(0x5C7052C8)
-              : const Color(0xFFE9E3F0),
-        ),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: isSelected
-              ? const Color(0xFFE9DDFB)
-              : const Color(0xFFF5F0FC),
-          child: Icon(icon, color: Theme.of(context).colorScheme.primary),
-        ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        trailing: Icon(
-          isSelected ? Icons.check_circle : Icons.chevron_right,
-          color: isSelected
-              ? Theme.of(context).colorScheme.primary
-              : Colors.grey,
-        ),
-        onTap: () => setState(() => _selectedCategory = title),
-      ),
-    );
-  }
+  Widget _buildCategoryCard(_CategoryInfo category, int count) {
+    final isSelected = _selectedCategory == category.name;
+    final primary = Theme.of(context).colorScheme.primary;
 
-  Widget _buildGridItem(BuildContext context, String title, String likes) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          height: 120,
+    return Material(
+      color: isSelected ? const Color(0xFFF5F2FF) : Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => setState(() => _selectedCategory = category.name),
+        child: Container(
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFF3C7A7), Color(0xFFE9DDFB)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            border: Border.all(
+              color: isSelected ? primary : const Color(0xFFEDE9F8),
+              width: isSelected ? 1.5 : 1,
             ),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: Icon(
-            Icons.palette_outlined,
-            color: Theme.of(context).colorScheme.primary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: isSelected ? primary : category.tintColor,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      category.icon,
+                      size: 19,
+                      color: isSelected ? Colors.white : category.accentColor,
+                    ),
+                  ),
+                  if (isSelected)
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 18,
+                      color: primary,
+                    ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    category.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      color: isSelected ? primary : const Color(0xFF1E1B3A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '$count ${category.unitLabel}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF8C86A0),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        Row(
-          children: [
-            const Icon(Icons.favorite_border, size: 12, color: Colors.grey),
-            const SizedBox(width: 4),
-            Text(likes, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-          ],
-        )
-      ],
+      ),
     );
   }
+
+  Widget _buildArtworkCard(
+    BuildContext context,
+    CreArtStore store,
+    Artwork artwork,
+  ) {
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => DetailPostinganPage(artwork: artwork),
+          ),
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFFEDE9F8)),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildArtworkImage(context, artwork),
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          artwork.category,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF2D2847),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      artwork.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        color: Color(0xFF1E1B3A),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.person_outline_rounded,
+                          size: 12,
+                          color: Color(0xFF8C86A0),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            artwork.creator,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF8C86A0),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () => store.toggleLike(artwork),
+                          child: Row(
+                            children: [
+                              Icon(
+                                artwork.isLiked
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                size: 15,
+                                color: artwork.isLiked
+                                    ? const Color(0xFFE95D8E)
+                                    : const Color(0xFF8C86A0),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${artwork.likes}',
+                                style: const TextStyle(
+                                  color: Color(0xFF5D5773),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () => store.toggleSave(artwork),
+                          child: Icon(
+                            artwork.isSaved
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
+                            size: 16,
+                            color: artwork.isSaved
+                                ? primary
+                                : const Color(0xFF9C97AD),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildArtworkImage(BuildContext context, Artwork artwork) {
+    if (artwork.imageUrl != null) {
+      return Image.network(
+        artwork.imageUrl!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _buildArtworkPlaceholder(artwork),
+      );
+    }
+    return _buildArtworkPlaceholder(artwork);
+  }
+
+  Widget _buildArtworkPlaceholder(Artwork artwork) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [artwork.color1, artwork.color2],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: const Center(
+        child: Icon(Icons.palette_outlined, color: Color(0xFF5B4BDB), size: 30),
+      ),
+    );
+  }
+}
+
+class _CategoryInfo {
+  const _CategoryInfo({
+    required this.name,
+    required this.unitLabel,
+    required this.icon,
+    required this.accentColor,
+    required this.tintColor,
+  });
+
+  final String name;
+  final String unitLabel;
+  final IconData icon;
+  final Color accentColor;
+  final Color tintColor;
 }

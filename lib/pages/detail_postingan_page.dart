@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../creart_store.dart';
 
 class DetailPostinganPage extends StatefulWidget {
@@ -47,7 +49,136 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
       _commentController.clear();
     });
   }
+void _showReportDialog() {
+  String selectedReason = 'Konten tidak pantas';
+  final descriptionController = TextEditingController();
 
+  final reasons = [
+    'Konten tidak pantas',
+    'Spam',
+    'Pelecehan atau perundungan',
+    'Plagiarisme',
+    'Konten menyesatkan',
+    'Lainnya',
+  ];
+
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          return AlertDialog(
+            title: const Text('Laporkan Postingan'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Pilih alasan laporan:'),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: selectedReason,
+                    items: reasons.map((reason) {
+                      return DropdownMenuItem(
+                        value: reason,
+                        child: Text(
+                          reason,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() {
+                          selectedReason = value;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Keterangan tambahan (opsional):'),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: descriptionController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      hintText: 'Jelaskan masalah pada postingan ini...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  descriptionController.dispose();
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+  final user = FirebaseAuth.instance.currentUser;
+
+  if (user == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Silakan login terlebih dahulu')),
+    );
+    return;
+  }
+
+  try {
+  // Simpan laporan
+  await FirebaseFirestore.instance.collection('reports').add({
+    'reporterId': user.uid,
+    'reportedUserId': widget.artwork.ownerUid,
+    'artworkId': widget.artwork.id,
+    'artworkTitle': widget.artwork.title,
+    'reason': selectedReason,
+    'description': descriptionController.text.trim(),
+    'status': 'pending',
+    'createdAt': FieldValue.serverTimestamp(),
+  });
+
+// Kirim pemberitahuan kepada pemilik karya
+  if (widget.artwork.ownerUid.isNotEmpty &&
+      widget.artwork.ownerUid != user.uid) {
+    await FirebaseFirestore.instance.collection('notifications').add({
+      'userId': widget.artwork.ownerUid,
+      'artworkId': widget.artwork.id,
+      'artworkTitle': widget.artwork.title,
+      'message':
+          'Karya "${widget.artwork.title}" telah dilaporkan oleh pengguna '
+          'dan sedang ditinjau oleh Admin CreArt. Karya kamu masih dapat '
+          'diakses selama proses peninjauan berlangsung.',
+      'type': 'report_received',
+      'createdAt': FieldValue.serverTimestamp(),
+      'read': false,
+    });
+  }
+
+  descriptionController.dispose();
+  Navigator.pop(context);
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Laporan berhasil dikirim!')),
+  );
+} catch (e) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Gagal mengirim laporan')),
+  );
+}
+},
+                child: const Text('Kirim Laporan'),
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -60,7 +191,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
             widget.artwork;
 
         final comments = _commentsByArtworkId[artwork.id] ?? const [];
-
+final isUnderReview = artwork.status == 'under_review';
         return Scaffold(
           resizeToAvoidBottomInset: true,
           appBar: AppBar(
@@ -73,12 +204,28 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             centerTitle: true,
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.more_horiz),
-                onPressed: () {},
-              ),
-            ],
+actions: [
+  PopupMenuButton<String>(
+    icon: const Icon(Icons.more_horiz),
+    onSelected: (value) {
+      if (value == 'report') {
+  _showReportDialog();
+}
+    },
+    itemBuilder: (context) => [
+      const PopupMenuItem(
+        value: 'report',
+        child: Row(
+          children: [
+            Icon(Icons.flag_outlined, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Laporkan'),
+          ],
+        ),
+      ),
+    ],
+  ),
+],
           ),
           body: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
@@ -122,7 +269,53 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                             color: Color(0xFF7052C8),
                           ),
                         ),
+                ),if (isUnderReview) ...[
+  Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    margin: const EdgeInsets.only(bottom: 16),
+    decoration: BoxDecoration(
+      color: Colors.orange.shade50,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Colors.orange.shade200),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.shield_outlined,
+          color: Colors.orange.shade800,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Karya sedang dalam peninjauan',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.orange.shade900,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Karya ini mendapatkan laporan dari pengguna dan sedang '
+                'ditinjau oleh Admin CreArt. Belum ada keputusan '
+                'moderasi yang ditetapkan.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.orange.shade900,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  ),
+],
                 const SizedBox(height: 16),
                 Text(
                   artwork.category.toUpperCase(),
