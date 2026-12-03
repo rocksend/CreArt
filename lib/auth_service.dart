@@ -9,10 +9,8 @@ class CreArtAuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  CollectionReference<Map<String, dynamic>> get _users =>
-      _firestore.collection('users');
-  CollectionReference<Map<String, dynamic>> get _usernames =>
-      _firestore.collection('usernames');
+  late final _users = _firestore.collection('users');
+  late final _usernames = _firestore.collection('usernames');
 
   Future<String> _emailForIdentifier(String identifier) async {
     final value = identifier.trim();
@@ -32,7 +30,50 @@ class CreArtAuthService {
     required String password,
   }) async {
     final email = await _emailForIdentifier(identifier);
-    await _auth.signInWithEmailAndPassword(email: email, password: password);
+    final credential = await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+
+    final user = credential.user;
+    if (user != null) {
+      final profile = await _users.doc(user.uid).get();
+      final data = profile.data();
+      final status = (data?['status'] as String?) ?? 'active';
+      final reason = (data?['moderationReason'] as String?) ?? '';
+
+      if (status == 'deactivated' || status == 'banned') {
+        await _auth.signOut();
+        throw FirebaseAuthException(
+          code: 'account-deactivated',
+          message: reason.isNotEmpty
+              ? 'Akun Anda telah dinonaktifkan oleh Admin. Alasan: $reason'
+              : 'Akun Anda telah dinonaktifkan oleh Admin.',
+        );
+      }
+
+      if (status == 'suspended') {
+        final endTimestamp = data?['moderationEndDate'];
+        final endDate =
+            endTimestamp is Timestamp ? endTimestamp.toDate() : null;
+        if (endDate == null || DateTime.now().isBefore(endDate)) {
+          await _auth.signOut();
+          final untilText = endDate != null
+              ? ' hingga ${endDate.toString().substring(0, 10)}'
+              : '';
+          throw FirebaseAuthException(
+            code: 'account-suspended',
+            message: reason.isNotEmpty
+                ? 'Akun Anda sedang disuspend$untilText. Alasan: $reason'
+                : 'Akun Anda sedang dalam masa suspensi$untilText.',
+          );
+        } else {
+          await _users.doc(user.uid).set({
+            'status': 'active',
+          }, SetOptions(merge: true));
+        }
+      }
+    }
   }
 
   Future<void> register({
@@ -66,6 +107,7 @@ class CreArtAuthService {
           'usernameLowercase': normalizedUsername,
           'email': normalizedEmail,
           'role': 'user',
+          'status': 'active',
           'createdAt': FieldValue.serverTimestamp(),
         });
         transaction.set(usernameRef, {
@@ -73,6 +115,7 @@ class CreArtAuthService {
           'email': normalizedEmail,
         });
       });
+      await _auth.signOut();
     } on _UsernameAlreadyTaken {
       await user.delete();
       throw FirebaseAuthException(code: 'username-already-in-use');
@@ -125,17 +168,17 @@ class CreArtAuthService {
       final oldUsername = (userSnapshot.data()?['username'] as String? ?? '')
           .toLowerCase();
       final usernameRef = _usernames.doc(normalizedUsername);
-      final usernameSnapshot = await transaction.get(usernameRef);
-      if (usernameSnapshot.exists &&
-          usernameSnapshot.data()?['uid'] != user.uid) {
+      final usernameSnap = await transaction.get(usernameRef);
+      if (usernameSnap.exists && usernameSnap.data()?['uid'] != user.uid) {
         throw FirebaseAuthException(code: 'username-already-in-use');
       }
-
-      DocumentSnapshot<Map<String, dynamic>>? oldUsernameSnapshot;
-      DocumentReference<Map<String, dynamic>>? oldUsernameRef;
+Object? oldUsernameData;
+      DocumentReference? oldUsernameRef;
       if (oldUsername.isNotEmpty && oldUsername != normalizedUsername) {
-        oldUsernameRef = _usernames.doc(oldUsername);
-        oldUsernameSnapshot = await transaction.get(oldUsernameRef);
+        final ref = _usernames.doc(oldUsername);
+        oldUsernameRef = ref;
+        final oldSnap = await transaction.get(ref);
+        oldUsernameData = oldSnap.data();
       }
 
       transaction.set(userRef, {
@@ -155,7 +198,8 @@ class CreArtAuthService {
       }, SetOptions(merge: true));
       transaction.set(usernameRef, {'uid': user.uid, 'email': user.email});
       if (oldUsernameRef != null &&
-          oldUsernameSnapshot?.data()?['uid'] == user.uid) {
+          oldUsernameData is Map &&
+          oldUsernameData['uid'] == user.uid) {
         transaction.delete(oldUsernameRef);
       }
     });
@@ -175,6 +219,10 @@ class _UsernameAlreadyTaken implements Exception {}
 String authErrorMessage(Object error) {
   if (error is FirebaseAuthException) {
     return switch (error.code) {
+      'account-deactivated' =>
+        error.message ?? 'Akun Anda telah dinonaktifkan oleh Admin.',
+      'account-suspended' =>
+        error.message ?? 'Akun Anda sedang dalam masa suspensi.',
       'invalid-email' => 'Format email belum benar.',
       'user-not-found' || 'wrong-password' || 'invalid-credential' =>
         'Email/nama pengguna atau kata sandi tidak sesuai.',

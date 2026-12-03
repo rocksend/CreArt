@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'beranda_page.dart';
 import 'buat_postingan_page.dart';
 import 'kategori_page.dart';
-import 'koleksi_page.dart';
 import 'profil_page.dart';
+import 'tentang_page.dart';
 
 class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
@@ -20,8 +20,8 @@ class _MainNavigationState extends State<MainNavigation> {
     BerandaPage(),
     KategoriPage(),
     BuatPostinganPage(),
-    KoleksiPage(),
     ProfilPage(),
+    TentangPage(),
   ];
 
   void _onItemTapped(int index) {
@@ -103,15 +103,15 @@ class _MainNavigationState extends State<MainNavigation> {
                 ),
                 _buildNavItem(
                   index: 3,
-                  icon: Icons.bookmark_border_rounded,
-                  activeIcon: Icons.bookmark_rounded,
-                  label: 'Koleksi',
-                ),
-                _buildNavItem(
-                  index: 4,
                   icon: Icons.person_outline_rounded,
                   activeIcon: Icons.person_rounded,
                   label: 'Profil',
+                ),
+                _buildNavItem(
+                  index: 4,
+                  icon: Icons.info_outline_rounded,
+                  activeIcon: Icons.info_rounded,
+                  label: 'About Us',
                 ),
               ],
             ),

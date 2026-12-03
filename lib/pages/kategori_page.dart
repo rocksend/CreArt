@@ -17,42 +17,54 @@ class _KategoriPageState extends State<KategoriPage> {
       unitLabel: 'karya seni',
       icon: Icons.grid_view_rounded,
       accentColor: Color(0xFF5B4BDB),
-      tintColor: Color(0xFFEDE9FD),
+      accentEndColor: Color(0xFF7F6BFF),
+      tintStart: Color(0xFFECE8FF),
+      tintEnd: Color(0xFFF6F4FF),
     ),
     _CategoryInfo(
       name: 'Ilustrasi',
       unitLabel: 'sketsa & komik',
       icon: Icons.brush_rounded,
-      accentColor: Color(0xFFE95D8E),
-      tintColor: Color(0xFFFCE9F1),
+      accentColor: Color(0xFFE14D80),
+      accentEndColor: Color(0xFFFF7AA8),
+      tintStart: Color(0xFFFFE6F0),
+      tintEnd: Color(0xFFFFF4F8),
     ),
     _CategoryInfo(
       name: 'Fotografi',
       unitLabel: 'momen visual',
       icon: Icons.camera_alt_rounded,
-      accentColor: Color(0xFF3E6AE1),
-      tintColor: Color(0xFFEBF1FD),
+      accentColor: Color(0xFF356AE6),
+      accentEndColor: Color(0xFF5E9BFF),
+      tintStart: Color(0xFFE6F0FF),
+      tintEnd: Color(0xFFF3F8FF),
     ),
     _CategoryInfo(
       name: 'Desain',
       unitLabel: 'identitas & tipografi',
       icon: Icons.auto_awesome_rounded,
-      accentColor: Color(0xFF7B52E8),
-      tintColor: Color(0xFFF1ECFD),
+      accentColor: Color(0xFF7C3AED),
+      accentEndColor: Color(0xFFA875FF),
+      tintStart: Color(0xFFF0E7FF),
+      tintEnd: Color(0xFFF8F4FF),
     ),
     _CategoryInfo(
       name: 'Digital Art',
       unitLabel: 'lukisan digital',
       icon: Icons.palette_rounded,
-      accentColor: Color(0xFFD9468F),
-      tintColor: Color(0xFFFBE9F3),
+      accentColor: Color(0xFFC026A8),
+      accentEndColor: Color(0xFFE863D6),
+      tintStart: Color(0xFFFCE6FA),
+      tintEnd: Color(0xFFFDF3FC),
     ),
     _CategoryInfo(
       name: 'Lainnya',
       unitLabel: 'eksplorasi',
       icon: Icons.view_in_ar_rounded,
-      accentColor: Color(0xFF5C6B8A),
-      tintColor: Color(0xFFEEF1F6),
+      accentColor: Color(0xFF0D9488),
+      accentEndColor: Color(0xFF2EC4B6),
+      tintStart: Color(0xFFE4F8F5),
+      tintEnd: Color(0xFFF2FCFA),
     ),
   ];
 
@@ -299,7 +311,7 @@ class _KategoriPageState extends State<KategoriPage> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        childAspectRatio: 1.55,
+                        childAspectRatio: 1.48,
                       ),
                       itemBuilder: (context, index) {
                         final category = visibleCategories[index];
@@ -420,78 +432,158 @@ class _KategoriPageState extends State<KategoriPage> {
 
   Widget _buildCategoryCard(_CategoryInfo category, int count) {
     final isSelected = _selectedCategory == category.name;
-    final primary = Theme.of(context).colorScheme.primary;
 
-    return Material(
-      color: isSelected ? const Color(0xFFF5F2FF) : Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => setState(() => _selectedCategory = category.name),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: isSelected ? primary : const Color(0xFFEDE9F8),
-              width: isSelected ? 1.5 : 1,
-            ),
-            borderRadius: BorderRadius.circular(18),
+    return GestureDetector(
+      onTap: () => setState(() => _selectedCategory = category.name),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isSelected
+                ? [category.accentColor, category.accentEndColor]
+                : [category.tintStart, category.tintEnd],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected
+                ? category.accentColor
+                : category.accentColor.withValues(alpha: 0.16),
+            width: isSelected ? 1.5 : 1,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: category.accentColor.withValues(alpha: 0.32),
+                    blurRadius: 16,
+                    offset: const Offset(0, 8),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: category.accentColor.withValues(alpha: 0.06),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+        ),
+        child: Stack(
+          children: [
+            // Ornamen lingkaran lembut di pojok kanan atas
+            Positioned(
+              right: -18,
+              top: -18,
+              child: Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : category.accentColor.withValues(alpha: 0.08),
+                ),
+              ),
+            ),
+            // Ikon dekoratif besar samar di pojok kanan bawah
+            Positioned(
+              right: -6,
+              bottom: -10,
+              child: Icon(
+                category.icon,
+                size: 58,
+                color: isSelected
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : category.accentColor.withValues(alpha: 0.1),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: isSelected ? primary : category.tintColor,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(
-                      category.icon,
-                      size: 19,
-                      color: isSelected ? Colors.white : category.accentColor,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : Colors.white.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: isSelected
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: category.accentColor
+                                        .withValues(alpha: 0.12),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                        ),
+                        child: Icon(
+                          category.icon,
+                          size: 20,
+                          color:
+                              isSelected ? Colors.white : category.accentColor,
+                        ),
+                      ),
+                      if (isSelected)
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: category.accentColor,
+                          ),
+                        ),
+                    ],
                   ),
-                  if (isSelected)
-                    Icon(
-                      Icons.check_circle_rounded,
-                      size: 18,
-                      color: primary,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        category.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          color: isSelected
+                              ? Colors.white
+                              : const Color(0xFF1E1B3A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '$count ${category.unitLabel}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isSelected
+                              ? Colors.white.withValues(alpha: 0.88)
+                              : category.accentColor.withValues(alpha: 0.85),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    category.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
-                      color: isSelected ? primary : const Color(0xFF1E1B3A),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$count ${category.unitLabel}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFF8C86A0),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -511,7 +603,7 @@ class _KategoriPageState extends State<KategoriPage> {
         borderRadius: BorderRadius.circular(18),
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute<void>(
+          MaterialPageRoute(
             builder: (_) => DetailPostinganPage(artwork: artwork),
           ),
         ),
@@ -649,6 +741,8 @@ class _KategoriPageState extends State<KategoriPage> {
       return Image.network(
         artwork.imageUrl!,
         fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
         errorBuilder: (_, _, _) => _buildArtworkPlaceholder(artwork),
       );
     }
@@ -677,12 +771,16 @@ class _CategoryInfo {
     required this.unitLabel,
     required this.icon,
     required this.accentColor,
-    required this.tintColor,
+    required this.accentEndColor,
+    required this.tintStart,
+    required this.tintEnd,
   });
 
   final String name;
   final String unitLabel;
   final IconData icon;
   final Color accentColor;
-  final Color tintColor;
+  final Color accentEndColor;
+  final Color tintStart;
+  final Color tintEnd;
 }

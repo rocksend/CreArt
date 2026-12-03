@@ -49,6 +49,11 @@ class _RegistrasiPageState extends State<RegistrasiPage> {
         password: _passwordController.text,
       );
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Akun berhasil dibuat! Silakan masuk dengan akunmu.'),
+        ),
+      );
       Navigator.pop(context);
     } on FirebaseAuthException catch (error) {
       if (mounted) {

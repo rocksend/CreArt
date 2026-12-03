@@ -7,7 +7,6 @@ import '../creart_store.dart';
 import 'detail_postingan_page.dart';
 import 'edit_profil_page.dart';
 import 'notifikasi_page.dart';
-import 'tentang_page.dart';
 
 class ProfilPage extends StatefulWidget {
   const ProfilPage({super.key});
@@ -130,9 +129,7 @@ class _ProfilPageState extends State<ProfilPage> {
       builder: (context, child) {
         final myArtworks = store.myArtworks;
         final savedArtworks = store.savedArtworks;
-        final likedArtworks = store.activeArtworks
-            .where((art) => art.isLiked)
-            .toList();
+        final likedArtworks = store.likedArtworks;
 
         final shownArtworks = switch (_selectedTabIndex) {
           0 => myArtworks,
@@ -180,18 +177,19 @@ class _ProfilPageState extends State<ProfilPage> {
                       );
                     },
                   ),
-                  Positioned(
-                    right: 11,
-                    top: 11,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFE95D8E),
-                        shape: BoxShape.circle,
+                  if (store.unreadNotificationsCount > 0)
+                    Positioned(
+                      right: 11,
+                      top: 11,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE95D8E),
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               Padding(
@@ -235,34 +233,17 @@ class _ProfilPageState extends State<ProfilPage> {
                       alignment: Alignment.topRight,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(0, 14, 16, 0),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _CircleIconButton(
-                              icon: Icons.share_outlined,
-                              onTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Tautan profil @$handle disalin.',
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(width: 8),
-                            _CircleIconButton(
-                              icon: Icons.settings_outlined,
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => const TentangPage(),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
+                        child: _CircleIconButton(
+                          icon: Icons.share_outlined,
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Tautan profil @$handle disalin.',
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -412,7 +393,7 @@ class _ProfilPageState extends State<ProfilPage> {
 
               const SizedBox(height: 20),
 
-              // Card Statistik
+              // Card Statistik (Karya, Apresiasi, Pengikut, Mengikuti)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Container(
@@ -432,8 +413,12 @@ class _ProfilPageState extends State<ProfilPage> {
                         highlight: true,
                       ),
                       _StatItem(
-                        angka: '${savedArtworks.length}',
-                        label: 'Tersimpan',
+                        angka: '${store.followers.length}',
+                        label: 'Pengikut',
+                      ),
+                      _StatItem(
+                        angka: '${store.following.length}',
+                        label: 'Mengikuti',
                       ),
                     ],
                   ),
@@ -442,68 +427,46 @@ class _ProfilPageState extends State<ProfilPage> {
 
               const SizedBox(height: 14),
 
-              // Tombol Edit Profil + Statistik
+              // Tombol Edit Profil (Full Width)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 46,
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: const Color(0xFFF3F1FC),
-                            foregroundColor: primary,
-                            side: const BorderSide(color: Color(0xFFE4DEF9)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  height: 46,
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: const Color(0xFFF3F1FC),
+                      foregroundColor: primary,
+                      side: const BorderSide(color: Color(0xFFE4DEF9)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: store.isProfileLoading
+                        ? null
+                        : () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => EditProfilPage(
+                                fullName: store.userName,
+                                username: store.username,
+                                email: store.email,
+                                phoneNumber: store.phoneNumber,
+                              ),
                             ),
                           ),
-                          onPressed: store.isProfileLoading
-                              ? null
-                              : () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => EditProfilPage(
-                                      fullName: store.userName,
-                                      username: store.username,
-                                      email: store.email,
-                                      phoneNumber: store.phoneNumber,
-                                    ),
-                                  ),
-                                ),
-                          icon: store.isProfileLoading
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text(
-                            'Edit profil',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
+                    icon: store.isProfileLoading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text(
+                      'Edit profil',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF3F1FC),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE4DEF9)),
-                      ),
-                      child: const Icon(
-                        Icons.auto_graph_rounded,
-                        color: Color(0xFF2D2847),
-                        size: 20,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
 
@@ -731,6 +694,8 @@ class _ProfilPageState extends State<ProfilPage> {
                         : Image.network(
                             artwork.imageUrl!,
                             fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
                             errorBuilder: (_, _, _) => Icon(
                               Icons.broken_image_outlined,
                               size: 34,

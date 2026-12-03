@@ -1,8 +1,12 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../creart_store.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+import '../creart_store.dart';
+import 'detail_postingan_page.dart';
+
 class BerandaAdminPage extends StatefulWidget {
   const BerandaAdminPage({super.key});
 
@@ -13,38 +17,46 @@ class BerandaAdminPage extends StatefulWidget {
 class _BerandaAdminPageState extends State<BerandaAdminPage> {
   final CreArtStore store = CreArtStore.instance;
 
-  int selectedMenu = 0;
-  int reportFilter = 0; // 0 Semua, 1 Menunggu, 2 Diproses, 3 Selesai
-  int postFilter = 0; // 0 Semua, 1 Aktif, 2 Sampah
-int managePostTab = 0; // 0 Postingan, 1 Riwayat Moderasi
-String postSearchQuery = '';
+  int selectedMenu = 0; // 0 Ringkasan, 1 Postingan, 2 Pengguna, 3 Laporan
+  int postFilter = 0; // 0 Aktif, 1 Sampah, 2 Riwayat
+  int userFilter = 0; // 0 Semua, 1 Aktif, 2 Dibatasi, 3 Nonaktif
+  int reportFilter = 0; // 0 Menunggu, 1 Selesai, 2 Semua
 
-String userSearchQuery = '';
-Timer? _userSearchDebounce;
-int userFilter = 0; // 0 Semua, 1 Aktif, 2 Perlu Perhatian, 3 Disanksi
+  String postSearchQuery = '';
+  String userSearchQuery = '';
+  Timer? _userSearchDebounce;
 
-final TextEditingController userSearchController = TextEditingController();
-final TextEditingController postSearchController = TextEditingController();
-  static const Color primary = Color(0xFF8B5CC7);
-  static const Color lightPurple = Color(0xFFF1E8FF);
-  static const Color background = Color(0xFFFAF8FD);
-  static const Color textDark = Color(0xFF29233F);
+  final TextEditingController postSearchController = TextEditingController();
+  final TextEditingController userSearchController = TextEditingController();
 
-  final List<String> menuTitles = [
-    'Dashboard',
-    'Manajemen Postingan',
-    'Manajemen Pengguna',
-    'Manajemen Laporan',
-    'Pengaturan',
+  static const Color primary = Color(0xFF5B4BDB);
+  static const Color lightPurple = Color(0xFFF1EEFC);
+  static const Color background = Color(0xFFF8F7FC);
+  static const Color textDark = Color(0xFF1E1B3A);
+  static const Color textMuted = Color(0xFF7B768C);
+  static const Color borderSoft = Color(0xFFEDE9F8);
+
+  final List<String> menuTitles = const [
+    'Ringkasan',
+    'Postingan',
+    'Pengguna',
+    'Laporan',
   ];
 
-  final List<IconData> menuIcons = [
-    Icons.dashboard_outlined,
-    Icons.image_outlined,
-    Icons.people_outline,
-    Icons.report_gmailerrorred_outlined,
-    Icons.settings_outlined,
+  final List<IconData> menuIcons = const [
+    Icons.dashboard_rounded,
+    Icons.collections_outlined,
+    Icons.people_outline_rounded,
+    Icons.flag_outlined,
   ];
+
+  @override
+  void dispose() {
+    _userSearchDebounce?.cancel();
+    postSearchController.dispose();
+    userSearchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,39 +66,186 @@ final TextEditingController postSearchController = TextEditingController();
         return LayoutBuilder(
           builder: (context, constraints) {
             final isDesktop = constraints.maxWidth >= 850;
-
-            if (isDesktop) {
-              return _buildDesktopLayout();
-            }
-
-            return _buildMobileLayout();
+            return isDesktop ? _buildDesktopLayout() : _buildMobileLayout();
           },
         );
       },
     );
   }
-@override
-void dispose() {
-  _userSearchDebounce?.cancel();
-  userSearchController.dispose();
-  postSearchController.dispose();
-  super.dispose();
-}
-  // ================= DESKTOP LAYOUT =================
+
+  // ================= LAYOUTS =================
 
   Widget _buildDesktopLayout() {
     return Scaffold(
       backgroundColor: background,
       body: Row(
         children: [
-          _buildSidebar(),
+          Container(
+            width: 220,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(right: BorderSide(color: borderSoft)),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 28),
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.palette_rounded, color: primary, size: 28),
+                    SizedBox(width: 8),
+                    Text(
+                      'CreArt',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: textDark,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: lightPurple,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'ADMIN PANEL',
+                    style: TextStyle(
+                      color: primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 10,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                ...List.generate(menuTitles.length, (i) {
+                  final selected = selectedMenu == i;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 3,
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => setState(() => selectedMenu = i),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? lightPurple : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              menuIcons[i],
+                              size: 20,
+                              color: selected ? primary : textMuted,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              menuTitles[i],
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: selected ? primary : textDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _confirmLogout,
+                      icon: const Icon(
+                        Icons.logout_rounded,
+                        size: 18,
+                        color: Color(0xFFD14338),
+                      ),
+                      label: const Text(
+                        'Keluar',
+                        style: TextStyle(
+                          color: Color(0xFFD14338),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFFAD7D3)),
+                        backgroundColor: const Color(0xFFFFF5F4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           Expanded(
             child: Column(
               children: [
-                _buildDesktopHeader(),
-                Expanded(
-                  child: _buildPageContent(),
+                Container(
+                  height: 64,
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(bottom: BorderSide(color: borderSoft)),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        menuTitles[selectedMenu],
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: textDark,
+                        ),
+                      ),
+                      const Spacer(),
+                      const CircleAvatar(
+                        radius: 16,
+                        backgroundColor: lightPurple,
+                        child: Text(
+                          'A',
+                          style: TextStyle(
+                            color: primary,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Admin CreArt',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: textDark,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                Expanded(child: _buildPageContent()),
               ],
             ),
           ),
@@ -94,1838 +253,320 @@ void dispose() {
       ),
     );
   }
-
-  Widget _buildSidebar() {
-    return Container(
-      width: 245,
-      color: Colors.white,
-      child: Column(
-        children: [
-          const SizedBox(height: 28),
-
-          // Logo
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.palette_outlined,
-                color: primary,
-                size: 35,
-              ),
-              const SizedBox(width: 8),
-              const Text(
-                'CreArt',
-                style: TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                  color: primary,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 5),
-
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            decoration: BoxDecoration(
-              color: lightPurple,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'ADMIN',
-              style: TextStyle(
-                color: primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 11,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 35),
-
-          ...List.generate(menuTitles.length, (index) {
-            return _buildMenuItem(index);
-          }),
-
-          const Spacer(),
-
-          _buildAdminProfile(),
-
-          const SizedBox(height: 12),
-
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: _buildLogoutButton(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMenuItem(int index) {
-    final isSelected = selectedMenu == index;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 4,
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () {
-          setState(() {
-            selectedMenu = index;
-          });
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 15,
-            vertical: 14,
-          ),
-          decoration: BoxDecoration(
-            color: isSelected ? lightPurple : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                menuIcons[index],
-                color: isSelected ? primary : textDark,
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Text(
-                  menuTitles[index],
-                  style: TextStyle(
-                    color: isSelected ? primary : textDark,
-                    fontWeight:
-                        isSelected ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAdminProfile() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: lightPurple,
-            child: const Text(
-              'A',
-              style: TextStyle(
-                color: primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Admin CreArt',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-                Text(
-                  'Administrator',
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDesktopHeader() {
-    return Container(
-      height: 78,
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFEDE8F4)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Text(
-            menuTitles[selectedMenu],
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
-              color: textDark,
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none),
-          ),
-          const SizedBox(width: 8),
-          const CircleAvatar(
-            backgroundColor: lightPurple,
-            child: Text(
-              'A',
-              style: TextStyle(color: primary),
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Text(
-            'Admin CreArt',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ================= MOBILE LAYOUT =================
 
   Widget _buildMobileLayout() {
     return Scaffold(
       backgroundColor: background,
       appBar: AppBar(
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: Builder(
-          builder: (context) {
-            return IconButton(
-              icon: const Icon(Icons.menu),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-            );
-          },
-        ),
-        title: const Text(
-          'CreArt Admin',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: primary,
-          ),
+        title: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: lightPurple,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Icon(
+                Icons.palette_rounded,
+                color: primary,
+                size: 18,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Admin • ${menuTitles[selectedMenu]}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                color: textDark,
+              ),
+            ),
+          ],
         ),
         actions: [
           IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none),
+            tooltip: 'Keluar',
+            icon: const Icon(
+              Icons.logout_rounded,
+              color: Color(0xFFD14338),
+              size: 21,
+            ),
+            onPressed: _confirmLogout,
           ),
+          const SizedBox(width: 4),
         ],
       ),
-
-      drawer: Drawer(
-        backgroundColor: Colors.white,
-        child: SafeArea(
-          child: Column(
-            children: [
-              const SizedBox(height: 24),
-
-              const Icon(
-                Icons.palette_outlined,
-                color: primary,
-                size: 45,
-              ),
-
-              const SizedBox(height: 8),
-
-              const Text(
-                'CreArt',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: primary,
-                ),
-              ),
-
-              const SizedBox(height: 5),
-
-              const Text(
-                'ADMIN PANEL',
-                style: TextStyle(
-                  color: primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              _buildAdminProfile(),
-
-              const SizedBox(height: 25),
-
-              ...List.generate(menuTitles.length, (index) {
-                return _buildMenuItem(index);
-              }),
-
-              const Spacer(),
-
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: _buildLogoutButton(),
-              ),
-            ],
+      body: _buildPageContent(),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: borderSoft)),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: selectedMenu,
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: Colors.white,
+          elevation: 0,
+          selectedItemColor: primary,
+          unselectedItemColor: textMuted,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          onTap: (index) => setState(() => selectedMenu = index),
+          items: List.generate(
+            menuTitles.length,
+            (i) => BottomNavigationBarItem(
+              icon: Icon(menuIcons[i]),
+              label: menuTitles[i],
+            ),
           ),
         ),
-      ),
-
-      body: _buildPageContent(),
-
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedMenu,
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: primary,
-        unselectedItemColor: Colors.grey,
-        backgroundColor: Colors.white,
-        selectedFontSize: 10,
-        unselectedFontSize: 10,
-        onTap: (index) {
-          setState(() {
-            selectedMenu = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard_outlined),
-            label: 'Dashboard',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.image_outlined),
-            label: 'Postingan',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.people_outline),
-            label: 'Pengguna',
-          ),
-          BottomNavigationBarItem(
-  icon: Icon(Icons.report_gmailerrorred_outlined),
-  label: 'Laporan',
-),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.settings_outlined),
-            label: 'Pengaturan',
-          ),
-        ],
       ),
     );
   }
 
-  // ================= PAGE CONTENT =================
-
   Widget _buildPageContent() {
-    switch (selectedMenu) {
-      case 0:
-        return _buildDashboard();
-      case 1:
-        return _buildPostManagement();
-      case 2:
-        return _buildUserManagement();
-      case 3:
-  return _buildReportManagement();
-      case 4:
-        return _buildSettings();
-      default:
-        return _buildDashboard();
-    }
+    return switch (selectedMenu) {
+      0 => _buildDashboard(),
+      1 => _buildPostManagement(),
+      2 => _buildUserManagement(),
+      _ => _buildReportManagement(),
+    };
   }
 
-  // ================= DASHBOARD =================
+  // ================= 1. RINGKASAN =================
 
   Widget _buildDashboard() {
     final activePosts = store.activeArtworks;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Header Ringkas
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [
-                  Color(0xFFF1E8FF),
-                  Color(0xFFE5D6FA),
-                ],
+                colors: [Color(0xFF5B4BDB), Color(0xFF7B61FF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Halo, Admin CreArt! 👋',
+                  'Halo, Admin CreArt 👋',
                   style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: textDark,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
                   ),
                 ),
-                SizedBox(height: 8),
+                SizedBox(height: 4),
                 Text(
-                  'Pantau dan kelola aktivitas komunitas kreatif CreArt.',
-                  style: TextStyle(color: textDark),
+                  'Pantau karya, komentar, pengguna, dan laporan dari satu tempat.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12.5),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(height: 24),
-
-          // Statistik
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final crossAxisCount =
-                  constraints.maxWidth > 650 ? 4 : 2;
-
-              return GridView.count(
-                crossAxisCount: crossAxisCount,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisExtent: 145,
-                children: [
-                  _buildStatCard(
-                    store.totalActiveArtworks.toString(),
-                    'Postingan Aktif',
-                    Icons.image_outlined,
-                    const Color(0xFF8B5CC7),
-                  ),
-                  _buildStatCard(
-                    store.totalDeletedArtworks.toString(),
-                    'Post Terhapus',
-                    Icons.delete_outline,
-                    Colors.redAccent,
-                  ),
-                  _buildStatCard(
-                    activePosts.length.toString(),
-                    'Konten Tersedia',
-                    Icons.collections_outlined,
-                    Colors.blue,
-                  ),
-                  _buildStatCard(
-                    '—',
-                    'Total Pengguna',
-                    Icons.people_outline,
-                    Colors.orange,
-                  ),
-                ],
-              );
-            },
-          ),
-
-          const SizedBox(height: 28),
-
-          _buildSectionHeader(
-            'Postingan Terbaru',
-            '${activePosts.length} postingan',
-          ),
-
-          const SizedBox(height: 12),
-
-          if (activePosts.isEmpty)
-            _buildEmptyState()
-          else
-            ...activePosts.take(5).map(
-              (artwork) => _buildAdminPostItem(
-                context,
-                artwork,
-                store,
-              ),
-            ),
-
-          const SizedBox(height: 20),
-
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: () {
-                setState(() {
-                  selectedMenu = 1;
-                });
-              },
-              child: const Text('Lihat Semua Postingan'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ================= POST MANAGEMENT =================
-
-  Widget _buildPostManagement() {
-    final allPosts = store.artworks;
-    final activePosts = store.activeArtworks;
-    final deletedPosts = store.deletedArtworks;
-    final filteredPosts = postFilter == 1
-    ? activePosts
-    : postFilter == 2
-        ? deletedPosts
-        : allPosts;
-
-final shownPosts = filteredPosts.where((artwork) {
-  final title = artwork.title.toLowerCase();
-  final creator = artwork.creator.toLowerCase();
-
-  return title.contains(postSearchQuery) ||
-      creator.contains(postSearchQuery);
-}).toList();
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-  const Text('Kelola seluruh postingan yang dibagikan di CreArt.',
-      style: TextStyle(color: Colors.grey)),
-  const SizedBox(height: 20),
-
-  // TAB UTAMA
-  Wrap(
-    spacing: 8,
-    children: [
-      ChoiceChip(
-        label: const Text('Postingan'),
-        selected: managePostTab == 0,
-        onSelected: (selected) {
-          setState(() => managePostTab = 0);
-        },
-      ),
-      ChoiceChip(
-        label: const Text('Riwayat Moderasi'),
-        selected: managePostTab == 1,
-        onSelected: (selected) {
-          setState(() => managePostTab = 1);
-        },
-      ),
-    ],
-  ),
-
-  const SizedBox(height: 20),
-
-  // TAB POSTINGAN
-  if (managePostTab == 0) ...[
-    Wrap(spacing: 10, runSpacing: 10, children: [
-      _buildStatCard(activePosts.length.toString(), 'Postingan Aktif',
-          Icons.image_outlined, primary),
-      _buildStatCard(deletedPosts.length.toString(), 'Sampah',
-          Icons.delete_outline, Colors.redAccent),
-    ]),
-    const SizedBox(height: 24),
-    Wrap(spacing: 8, children: [
-      _postFilterChip('Semua', 0, allPosts.length),
-      _postFilterChip('Aktif', 1, activePosts.length),
-      _postFilterChip('Sampah', 2, deletedPosts.length),
-    ]),
-    const SizedBox(height: 16),
-
-
-const SizedBox(height: 16),
-// SEARCH POSTINGAN
-TextField(
-  controller: postSearchController,
-  onChanged: (value) {
-    setState(() {
-      postSearchQuery = value.toLowerCase().trim();
-    });
-  },
-  decoration: InputDecoration(
-    hintText: 'Cari judul atau kreator postingan...',
-    prefixIcon: const Icon(Icons.search),
-    suffixIcon: postSearchQuery.isNotEmpty
-        ? IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () {
-              postSearchController.clear();
-              setState(() {
-                postSearchQuery = '';
-              });
-            },
-          )
-        : null,
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-    ),
-  ),
-),
-
-const SizedBox(height: 18),
-    const SizedBox(height: 18),
-    _buildSectionHeader(
-      postFilter == 2 ? 'Postingan di Sampah' : 'Daftar Postingan',
-      '${shownPosts.length} konten',
-    ),
-    const SizedBox(height: 12),
-    if (shownPosts.isEmpty)
-      _buildEmptyState()
-    else
-      ...shownPosts.map(
-          (artwork) => _buildAdminPostItem(context, artwork, store)),
-  ],
-
-  // TAB RIWAYAT MODERASI
-// TAB RIWAYAT MODERASI
-if (managePostTab == 1) ...[
-  const Text(
-    'Riwayat catatan moderasi yang telah dikirim kepada pengguna.',
-    style: TextStyle(color: Colors.grey),
-  ),
-  const SizedBox(height: 12),
-  _buildModerationHistory(),
-],
-],
-    ), // Penutup Column
-  ); // Penutup SingleChildScrollView
-}
-
-  Widget _postFilterChip(String label, int filter, int count) {
-    final selected = postFilter == filter;
-    return ChoiceChip(
-      label: Text('$label ($count)'),
-      selected: selected,
-      selectedColor: lightPurple,
-      labelStyle: TextStyle(color: selected ? primary : textDark, fontWeight: selected ? FontWeight.bold : FontWeight.normal),
-      onSelected: (_) => setState(() => postFilter = filter),
-    );
-  }
-
-
-  // ================= USER MANAGEMENT =================
-
-  Widget _buildUserManagement() {
-  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('users').snapshots(),
-    builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(
-          child: CircularProgressIndicator(),
-        );
-      }
-
-      if (snapshot.hasError) {
-        return Center(
-          child: Text('Gagal memuat pengguna: ${snapshot.error}'),
-        );
-      }
-
-      final users = snapshot.data?.docs ?? [];
-final totalUsers = users.length;
-
-final activeUsers = users.where((doc) {
-  final status = doc.data()['status'] ?? 'active';
-  return status == 'active';
-}).length;
-
-final attentionUsers = users.where((doc) {
-  final status = doc.data()['status'] ?? 'active';
-  return status == 'needs_attention';
-}).length;
-
-final sanctionedUsers = users.where((doc) {
-  final status = doc.data()['status'] ?? 'active';
-  return status == 'sanctioned';
-}).length;
-final suspendedUsers = users.where((doc) {
-  final status = doc.data()['status'] ?? 'active';
-  return status == 'suspended';
-}).length;
-final filteredUsers = users.where((doc) {
-  final user = doc.data();
-  final status = user['status'] ?? 'active';
-
-  final name = (user['displayName'] ?? '').toString().toLowerCase();
-  final username = (user['username'] ?? '').toString().toLowerCase();
-
-  final matchesSearch = name.contains(userSearchQuery) ||
-      username.contains(userSearchQuery);
-
-  final matchesFilter = userFilter == 0 ||
-    (userFilter == 1 && status == 'active') ||
-    (userFilter == 2 && status == 'needs_attention') ||
-    (userFilter == 3 && status == 'sanctioned') ||
-    (userFilter == 4 && status == 'suspended');
-
-  return matchesSearch && matchesFilter;
-}).toList();
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Manajemen Pengguna',
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-         const SizedBox(height: 16),
-
-GridView.count(
-  crossAxisCount: 2,
-  shrinkWrap: true,
-  physics: const NeverScrollableScrollPhysics(),
-  crossAxisSpacing: 12,
-  mainAxisSpacing: 12,
-  childAspectRatio: MediaQuery.of(context).size.width > 900
-    ? 7.8
-    : 4.5,
-  children: [
-    _buildUserStatCard(
-      'Total Pengguna',
-      totalUsers.toString(),
-      Icons.people_outline,
-      const Color(0xFFE9E2FF),
-    ),
-    _buildUserStatCard(
-      'Aktif',
-      activeUsers.toString(),
-      Icons.person_outline,
-      const Color(0xFFDDF5E7),
-    ),
-    _buildUserStatCard(
-      'Perlu Perhatian',
-      attentionUsers.toString(),
-      Icons.warning_amber_rounded,
-      const Color(0xFFFFF0D7),
-    ),
-    _buildUserStatCard(
-      'Disanksi',
-      sanctionedUsers.toString(),
-      Icons.gavel_outlined,
-      const Color(0xFFF8DFE3),
-    ),
-    _buildUserStatCard(
-  'Suspensi',
-  suspendedUsers.toString(),
-  Icons.lock_outline,
-  const Color(0xFFE8DFF8),
-),
-  ],
-),
-
-const SizedBox(height: 20),
-
-  TextField(
-  controller: userSearchController,
-  onChanged: (value) {
-  _userSearchDebounce?.cancel();
-
-  _userSearchDebounce = Timer(
-    const Duration(milliseconds: 300),
-    () {
-      if (!mounted) return;
-
-      setState(() {
-        userSearchQuery = value.toLowerCase().trim();
-      });
-    },
-  );
-},
-  decoration: InputDecoration(
-    hintText: 'Cari nama atau username pengguna...',
-    prefixIcon: const Icon(Icons.search),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-    ),
-  ),
-),
-const SizedBox(height: 16),
-
-Wrap(
-  spacing: 8,
-  runSpacing: 8,
-  children: [
-    _buildUserFilterChip('Semua', 0),
-    _buildUserFilterChip('Aktif', 1),
-    _buildUserFilterChip('Perlu Perhatian', 2),
-    _buildUserFilterChip('Disanksi', 3),
-    _buildUserFilterChip('Suspensi', 4),
-  ],
-),
-
           const SizedBox(height: 16),
 
-          Expanded(
-            child: ListView.builder(
-              itemCount: filteredUsers.length,
-              itemBuilder: (context, index) {
-                final user = {
-  ...filteredUsers[index].data(),
-  '_docId': filteredUsers[index].id,
-};
-
-                final name = user['displayName'] ?? 'Tanpa Nama';
-                final username = user['username'] ?? '';
-                final email = user['email'] ?? '';
-
-                return Card(
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.person),
-                    ),
-                    title: Text(name.toString()),
-                    subtitle: Text('@$username\n$email'),
-                    isThreeLine: true,
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      _showUserDetail(user);
-                    },
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      );
-    },
-  );
-}
-Widget _buildUserStatCard(
-  String title,
-  String value,
-  IconData icon,
-  Color backgroundColor,
-) {
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    decoration: BoxDecoration(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      children: [
-        Icon(icon, size: 28),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
+          // 4 Kartu Statistik Ringkas (2x2)
+          GridView.count(
+            crossAxisCount: MediaQuery.of(context).size.width > 700 ? 4 : 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisExtent: 82,
             children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+              _compactStatCard(
+                'Postingan Aktif',
+                '${store.totalActiveArtworks}',
+                Icons.collections_outlined,
+                primary,
+                onTap: () => setState(() => selectedMenu = 1),
+              ),
+              _compactStatCard(
+                'Di Sampah',
+                '${store.totalDeletedArtworks}',
+                Icons.delete_outline_rounded,
+                const Color(0xFFD14338),
+                onTap: () => setState(() {
+                  selectedMenu = 1;
+                  postFilter = 1;
+                }),
+              ),
+              StreamBuilder(
+                stream: FirebaseFirestore.instance
+                    .collection('users')
+                    .snapshots(),
+                builder: (context, snap) => _compactStatCard(
+                  'Pengguna',
+                  snap.hasData ? '${snap.data!.docs.length}' : '—',
+                  Icons.people_outline_rounded,
+                  const Color(0xFF2E7D32),
+                  onTap: () => setState(() => selectedMenu = 2),
                 ),
               ),
-              Text(
-                title,
-                style: const TextStyle(fontSize: 12),
-                overflow: TextOverflow.ellipsis,
+              StreamBuilder(
+                stream: FirebaseFirestore.instance
+                    .collection('reports')
+                    .where('status', isEqualTo: 'pending')
+                    .snapshots(),
+                builder: (context, snap) => _compactStatCard(
+                  'Laporan Baru',
+                  snap.hasData ? '${snap.data!.docs.length}' : '—',
+                  Icons.flag_outlined,
+                  const Color(0xFFE67E22),
+                  onTap: () => setState(() => selectedMenu = 3),
+                ),
               ),
             ],
           ),
-        ),
-      ],
-    ),
-  );
-}
-Widget _buildUserFilterChip(String label, int index) {
-  final isSelected = userFilter == index;
+          const SizedBox(height: 22),
 
-  return ChoiceChip(
-    label: Text(label),
-    selected: isSelected,
-    onSelected: (selected) {
-      setState(() {
-        userFilter = index;
-      });
-    },
-    selectedColor: lightPurple,
-    labelStyle: TextStyle(
-      color: isSelected ? primary : textDark,
-      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-    ),
-  );
-}
-Widget _reportFilterChip(String label, int index) {
-  final isSelected = reportFilter == index;
-
-  return ChoiceChip(
-    label: Text(label),
-    selected: isSelected,
-    onSelected: (selected) {
-      setState(() {
-        reportFilter = index;
-      });
-    },
-    selectedColor: lightPurple,
-    labelStyle: TextStyle(
-      color: isSelected ? primary : textDark,
-      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-    ),
-  );
-}
-void _showUserDetail(Map<String, dynamic> user) {
-  showDialog(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: const Text('Detail Pengguna'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nama: ${user['displayName'] ?? '-'}'),
-            const SizedBox(height: 8),
-            Text('Username: @${user['username'] ?? '-'}'),
-            const SizedBox(height: 8),
-            Text('Email: ${user['email'] ?? '-'}'),
-            const SizedBox(height: 8),
-            Text('Role: ${user['role'] ?? 'user'}'),
-            const SizedBox(height: 8),
-Text('Status: ${user['status'] ?? 'active'}'),
-const SizedBox(height: 12),
-if (user['moderationReason'] != null &&
-    user['moderationReason'].toString().isNotEmpty) ...[
-  const Divider(),
-  const Text(
-    'Informasi Moderasi',
-    style: TextStyle(
-      fontWeight: FontWeight.bold,
-    ),
-  ),
-  const SizedBox(height: 8),
-  Text('Alasan: ${user['moderationReason']}'),
-  const SizedBox(height: 8),
-  Text('Durasi: ${user['moderationDuration'] ?? '-'} hari'),
-  const SizedBox(height: 8),
-  Text(
-    'Tanggal tindakan: ${user['moderatedAt'] != null
-        ? (user['moderatedAt'] as Timestamp).toDate().toString().substring(0, 16)
-        : '-'}',
-  ),
-  const SizedBox(height: 8),
-  Text(
-    'Berakhir: ${user['moderationEndDate'] != null
-        ? (user['moderationEndDate'] as Timestamp).toDate().toString().substring(0, 16)
-        : '-'}',
-  ),
-],
-          ],
-        ),
-        actions: [
-  TextButton(
-    onPressed: () {
-      Navigator.pop(context);
-    },
-    child: const Text('Tutup'),
-  ),
-  ElevatedButton(
-  onPressed: () async {
-    final selectedStatus = await showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Kelola Status Akun'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+          // Postingan Terbaru
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              ListTile(
-                leading: const Icon(Icons.check_circle, color: Colors.green),
-                title: const Text('Aktif'),
-                onTap: () => Navigator.pop(context, 'active'),
+              const Text(
+                'Postingan Terbaru',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: textDark,
+                ),
               ),
-              ListTile(
-                leading: const Icon(Icons.warning, color: Colors.orange),
-                title: const Text('Perlu Perhatian'),
-                onTap: () => Navigator.pop(context, 'needs_attention'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.block, color: Colors.red),
-                title: const Text('Disanksi'),
-                onTap: () => Navigator.pop(context, 'sanctioned'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.lock, color: Colors.red),
-                title: const Text('Suspensi'),
-                onTap: () => Navigator.pop(context, 'suspended'),
+              TextButton(
+                onPressed: () => setState(() => selectedMenu = 1),
+                child: const Text('Lihat semua'),
               ),
             ],
           ),
-        );
-      },
-    );
-
-    if (selectedStatus != null) {
-  String reason = '';
-  int selectedDuration = 7;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: const Text('Alasan Moderasi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-  Text(
-    'Status yang dipilih: $selectedStatus',
-  ),
-  const SizedBox(height: 12),
-  TextField(
-    onChanged: (value) {
-      reason = value;
-    },
-    maxLines: 3,
-    decoration: const InputDecoration(
-      labelText: 'Alasan tindakan',
-      hintText: 'Tuliskan alasan perubahan status...',
-      border: OutlineInputBorder(),
-    ),
-  ),
-  if (selectedStatus != 'active') ...[
-  const SizedBox(height: 16),
-  DropdownButtonFormField<int>(
-    value: selectedDuration,
-    decoration: const InputDecoration(
-      labelText: 'Durasi tindakan',
-      border: OutlineInputBorder(),
-    ),
-    items: [1, 3, 7, 14, 30].map((hari) {
-      return DropdownMenuItem<int>(
-        value: hari,
-        child: Text('$hari hari'),
-      );
-    }).toList(),
-    onChanged: (value) {
-      if (value != null) {
-        selectedDuration = value;
-      }
-    },
-  ),
-],
-],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (reason.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Alasan wajib diisi!'),
-                  ),
-                );
-                return;
-              }
-
-              Navigator.pop(context, true);
-            },
-            child: const Text('Konfirmasi'),
-          ),
+          const SizedBox(height: 6),
+          if (activePosts.isEmpty)
+            _emptyBox('Belum ada postingan aktif.')
+          else
+            ...activePosts.take(5).map((art) => _buildAdminPostItem(art)),
         ],
-      );
-    },
-  );
-
-if (confirmed == true) {
-  final endDate = DateTime.now().add(
-  Duration(days: selectedDuration),
-);
-  await FirebaseFirestore.instance
-      .collection('users')
-      .doc(user['_docId'])
-      .update({
-    'status': selectedStatus,
-    'moderationReason': reason,
-    'moderationDuration': selectedDuration,
-    'moderatedAt': Timestamp.now(),
-    'moderationEndDate': Timestamp.fromDate(endDate),
-  });
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text('Status berhasil diubah menjadi: $selectedStatus'),
-    ),
-  );
-}
-}
-  },
-  child: const Text('Kelola Status'),
-),
-],
-      );
-    },
-  );
-}
-
-  // ================= STATISTICS =================
-// ================= REPORT MANAGEMENT =================
-Future<void> _showReportActionDialog(
-  String reportId,
-  Map<String, dynamic> reportData,
-) async {
-  final action = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        title: const Text('Tindak Lanjut Laporan'),
-        content: const Text(
-          'Pilih tindakan yang akan dilakukan terhadap laporan ini.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, 'dismiss'),
-            child: const Text('Tidak Terbukti'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, 'warning'),
-            child: const Text('Berikan Peringatan'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, 'delete'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Hapus Postingan'),
-          ),
-        ],
-      );
-    },
-  );
-
-  if (action == null) return;
-
-  try {
-    final firestore = FirebaseFirestore.instance;
-
-    final artworkId = reportData['artworkId']?.toString() ?? '';
-    final artworkTitle = reportData['artworkTitle']?.toString() ?? 'Postingan';
-    final reason = reportData['reason']?.toString() ?? 'Tidak disebutkan';
-    final description = reportData['description']?.toString() ?? '';
-
-    String? userId = reportData['reportedUserId']?.toString();
-
-    // Ambil UID pemilik dari data postingan jika belum tersedia
-    if (artworkId.isNotEmpty) {
-      final artworkDoc = await firestore
-          .collection('artworks')
-          .doc(artworkId)
-          .get();
-
-      if (artworkDoc.exists) {
-        final artworkData = artworkDoc.data();
-
-        if (userId == null || userId.isEmpty) {
-          userId = artworkData?['ownerUid']?.toString();
-        }
-
-        if (action == 'delete') {
-          await artworkDoc.reference.update({
-            'status': 'terhapus',
-            'deletedAt': FieldValue.serverTimestamp(),
-            'deletedBy': 'Admin CreArt',
-            'moderationNote': description.isNotEmpty
-                ? description
-                : 'Postingan dihapus berdasarkan laporan pengguna.',
-            'moderatedAt': FieldValue.serverTimestamp(),
-            'moderatedBy': 'Admin CreArt',
-          });
-        }
-      }
-    }
-
-    String actionLabel;
-    String? notificationMessage;
-    String? notificationType;
-
-    switch (action) {
-      case 'dismiss':
-        actionLabel = 'not_proven';
-        break;
-
-      case 'warning':
-        actionLabel = 'warning';
-        notificationType = 'moderation_note';
-        notificationMessage =
-            'Peringatan resmi dari Admin CreArt terkait postingan '
-            '"$artworkTitle". Alasan laporan: $reason.'
-            '${description.isNotEmpty ? ' Detail: $description' : ''} '
-            'Mohon perhatikan ketentuan komunitas CreArt.';
-        break;
-
-      case 'delete':
-        actionLabel = 'delete_post';
-        notificationType = 'post_removed';
-        notificationMessage =
-            'Postingan "$artworkTitle" telah dihapus oleh Admin CreArt. '
-            'Alasan: $reason.'
-            '${description.isNotEmpty ? ' Detail: $description' : ''}';
-        break;
-
-      default:
-        return;
-    }
-
-    // Simpan keputusan admin pada laporan
-    await firestore.collection('reports').doc(reportId).update({
-      'status': 'completed',
-      'moderationAction': actionLabel,
-      'processedAt': FieldValue.serverTimestamp(),
-    });
-
-    // Kirim notifikasi kepada pemilik postingan
-    if ((action == 'warning' || action == 'delete') &&
-        userId != null &&
-        userId.isNotEmpty &&
-        notificationMessage != null) {
-      await firestore.collection('notifications').add({
-        'userId': userId,
-        'artworkId': artworkId,
-        'artworkTitle': artworkTitle,
-        'message': notificationMessage,
-        'type': notificationType,
-        'createdAt': FieldValue.serverTimestamp(),
-        'read': false,
-      });
-    }
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          action == 'dismiss'
-              ? 'Laporan dinyatakan tidak terbukti.'
-              : action == 'warning'
-                  ? 'Peringatan berhasil dikirim.'
-                  : 'Postingan dihapus dan notifikasi dikirim.',
-        ),
-      ),
-    );
-  } catch (e) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Gagal memproses laporan.'),
-      ),
-    );
-  }
-}
-Widget _buildReportManagement() {
-  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-    stream: FirebaseFirestore.instance.collection('reports').snapshots(),
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return const Center(
-          child: Text('Gagal memuat laporan'),
-        );
-      }
-
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(
-          child: CircularProgressIndicator(),
-        );
-      }
-
-      final reports = snapshot.data?.docs ?? [];
-
-      final pendingCount = reports.where(
-        (r) => (r.data()['status'] ?? 'pending') == 'pending',
-      ).length;
-
-      final processingCount = reports.where(
-        (r) => r.data()['status'] == 'processing',
-      ).length;
-
-      final completedCount = reports.where(
-        (r) => r.data()['status'] == 'completed',
-      ).length;
-
-      final filteredReports = reports.where((report) {
-        final status = report.data()['status'] ?? 'pending';
-
-        if (reportFilter == 1) return status == 'pending';
-        if (reportFilter == 2) return status == 'processing';
-        if (reportFilter == 3) return status == 'completed';
-
-        return true;
-      }).toList();
-
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Kelola laporan yang dikirim oleh pengguna CreArt.',
-              style: TextStyle(color: Colors.grey),
-            ),
-
-            const SizedBox(height: 20),
-
-            GridView.count(
-              crossAxisCount:
-                  MediaQuery.of(context).size.width > 900 ? 4 : 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 2.2,
-              children: [
-                _buildStatCard(
-                  reports.length.toString(),
-                  'Total Laporan',
-                  Icons.report_outlined,
-                  primary,
-                ),
-                _buildStatCard(
-                  pendingCount.toString(),
-                  'Menunggu',
-                  Icons.pending_actions,
-                  Colors.orange,
-                ),
-                _buildStatCard(
-                  processingCount.toString(),
-                  'Diproses',
-                  Icons.manage_search,
-                  Colors.blue,
-                ),
-                _buildStatCard(
-                  completedCount.toString(),
-                  'Selesai',
-                  Icons.check_circle_outline,
-                  Colors.green,
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 28),
-
-            const Text(
-              'Daftar Laporan',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: textDark,
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _reportFilterChip('Semua', 0),
-                _reportFilterChip('Menunggu', 1),
-                _reportFilterChip('Diproses', 2),
-                _reportFilterChip('Selesai', 3),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            if (filteredReports.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(30),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: const Color(0xFFEDE8F4),
-                  ),
-                ),
-                child: const Column(
-                  children: [
-                    Icon(
-                      Icons.inbox_outlined,
-                      size: 50,
-                      color: Colors.grey,
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'Belum ada laporan',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: textDark,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Laporan pengguna akan muncul di halaman ini.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ),
-
-            ...filteredReports.map((report) {
-              final data = report.data();
-
-              final reason = data['reason'] ?? 'Tidak diketahui';
-              final description = data['description'] ?? '';
-              final artworkTitle = data['artworkTitle'] ?? 'Postingan';
-              final reporterId = data['reporterId'] ?? '-';
-              final reportedUserId =
-                  data['reportedUserId']?.toString().isNotEmpty == true
-                      ? data['reportedUserId']
-                      : 'Tidak tersedia';
-              final status = data['status'] ?? 'pending';
-
-              final createdAt = data['createdAt'];
-              String dateText = '-';
-
-              if (createdAt is Timestamp) {
-                dateText = createdAt.toDate().toString().split('.')[0];
-              }
-
-              String statusLabel;
-              Color statusColor;
-
-              switch (status) {
-                case 'pending':
-                  statusLabel = 'Menunggu';
-                  statusColor = Colors.orange;
-                  break;
-                case 'processing':
-                  statusLabel = 'Diproses';
-                  statusColor = Colors.blue;
-                  break;
-                case 'completed':
-                  statusLabel = 'Selesai';
-                  statusColor = Colors.green;
-                  break;
-                default:
-                  statusLabel = status.toString();
-                  statusColor = Colors.grey;
-              }
-
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              reason.toString(),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          Chip(
-                            label: Text(statusLabel),
-                            backgroundColor:
-                                statusColor.withOpacity(0.12),
-                            labelStyle: TextStyle(
-                              color: statusColor,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Text('Postingan: $artworkTitle'),
-                      Text('Pelapor: $reporterId'),
-                      Text('Pengguna dilaporkan: $reportedUserId'),
-                      Text('Tanggal: $dateText'),
-
-                      if (description.toString().isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text('Keterangan: $description'),
-                      ],
-
-                      const SizedBox(height: 12),
-
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (status != 'processing' &&
-                              status != 'completed')
-                            OutlinedButton(
-                              onPressed: () async {
-                                await FirebaseFirestore.instance
-                                    .collection('reports')
-                                    .doc(report.id)
-                                    .update({
-                                  'status': 'processing',
-                                });
-                              },
-                              child: const Text('Proses Laporan'),
-                            ),
-
-if (status != 'completed')
-  ElevatedButton(
-    onPressed: () {
-      _showReportActionDialog(report.id, data);
-    },
-    child: const Text('Tindak Lanjut'),
-  ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      );
-    },
-  );
-}
-  Widget _buildStatistics() {
-    return _buildPlaceholderPage(
-      Icons.report_outlined,
-      'Report CreArt',
-      'Visualisasi data aktivitas, pertumbuhan pengguna, dan postingan akan tersedia di sini.',
-    );
-  }
-
-  // ================= SETTINGS =================
-
-  Widget _buildSettings() {
-    return _buildPlaceholderPage(
-      Icons.settings_outlined,
-      'Pengaturan Admin',
-      'Pengaturan akun dan informasi administrator akan tersedia di halaman ini.',
-    );
-  }
-
-  Widget _buildPlaceholderPage(
-    IconData icon,
-    String title,
-    String description,
-  ) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(25),
-              decoration: const BoxDecoration(
-                color: lightPurple,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: 45,
-                color: primary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: textDark,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              description,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
       ),
     );
   }
 
-  // ================= COMPONENTS =================
+  // ================= 2. POSTINGAN =================
 
-  Widget _buildSectionHeader(String title, String subtitle) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: textDark,
-            ),
-          ),
-        ),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            color: Colors.grey,
-            fontSize: 12,
-          ),
-        ),
-      ],
-    );
-  }
-  Widget _buildModerationHistory() {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('notifications')
-          .where('type', whereIn: ['moderation_note', 'post_removed'])
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+  Widget _buildPostManagement() {
+    final activePosts = store.activeArtworks;
+    final deletedPosts = store.deletedArtworks;
+    final baseList = postFilter == 1 ? deletedPosts : activePosts;
 
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(30),
-              child: Text(
-                'Belum ada riwayat moderasi.',
-                style: TextStyle(color: Colors.grey),
-              ),
-            ),
-          );
-        }
+    final shownPosts = baseList.where((art) {
+      if (postSearchQuery.isEmpty) return true;
+      return art.title.toLowerCase().contains(postSearchQuery) ||
+          art.creator.toLowerCase().contains(postSearchQuery);
+    }).toList();
 
-        final histories = snapshot.data!.docs.toList();
-
-        histories.sort((a, b) {
-          final dateA = a.data()['createdAt'] as Timestamp?;
-          final dateB = b.data()['createdAt'] as Timestamp?;
-
-          return (dateB?.millisecondsSinceEpoch ?? 0)
-              .compareTo(dateA?.millisecondsSinceEpoch ?? 0);
-        });
-
-        return Column(
-          children: histories.map((doc) {
-            final data = doc.data();
-
-            final title = data['artworkTitle'] ?? 'Postingan';
-            final creator = data['creator'] ?? 'Tidak diketahui';
-            final message = data['message'] ?? '';
-            final type = data['type'];
-
-            final timestamp = data['createdAt'] as Timestamp?;
-            final date = timestamp?.toDate();
-
-            final formattedDate = date == null
-                ? '-'
-                : '${date.day}/${date.month}/${date.year} '
-                    '${date.hour.toString().padLeft(2, '0')}:'
-                    '${date.minute.toString().padLeft(2, '0')}';
-
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              color: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: Color(0xFFEDE8F4)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          type == 'post_removed'
-                              ? Icons.delete_outline
-                              : Icons.note_alt_outlined,
-                          color: type == 'post_removed'
-                              ? Colors.redAccent
-                              : Colors.orange,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Kreator: $creator',
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF5F0FA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(message),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      formattedDate,
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }).toList(),
-        );
-      },
-    );
-  }
-  Widget _buildStatCard(
-    String number,
-    String label,
-    IconData icon,
-    Color color,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFEDE8F4)),
-      ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 20),
+          Wrap(
+            spacing: 8,
+            children: [
+              _filterChip('Aktif (${activePosts.length})', postFilter == 0, () {
+                setState(() => postFilter = 0);
+              }),
+              _filterChip('Sampah (${deletedPosts.length})', postFilter == 1, () {
+                setState(() => postFilter = 1);
+              }),
+              _filterChip('Riwayat Moderasi', postFilter == 2, () {
+                setState(() => postFilter = 2);
+              }),
+            ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            number,
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-              color: textDark,
+          const SizedBox(height: 14),
+          if (postFilter == 2)
+            _buildModerationHistory()
+          else ...[
+            TextField(
+              controller: postSearchController,
+              onChanged: (v) =>
+                  setState(() => postSearchQuery = v.toLowerCase().trim()),
+              decoration: InputDecoration(
+                hintText: 'Cari judul atau kreator...',
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                suffixIcon: postSearchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                        onPressed: () {
+                          postSearchController.clear();
+                          setState(() => postSearchQuery = '');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: borderSoft),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: borderSoft),
+                ),
+              ),
             ),
-          ),
-          Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.grey,
-            ),
-          ),
+            const SizedBox(height: 14),
+            if (shownPosts.isEmpty)
+              _emptyBox(
+                postFilter == 1
+                    ? 'Sampah postingan kosong.'
+                    : 'Tidak ada postingan ditemukan.',
+              )
+            else
+              ...shownPosts.map(_buildAdminPostItem),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildEmptyState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(30),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: const Column(
-        children: [
-          Icon(
-            Icons.inbox_outlined,
-            size: 45,
-            color: Colors.grey,
-          ),
-          SizedBox(height: 12),
-          Text(
-            'Belum ada postingan aktif.',
-            style: TextStyle(color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAdminPostItem(
-    BuildContext context,
-    Artwork artwork,
-    CreArtStore store,
-  ) {
+  Widget _buildAdminPostItem(Artwork artwork) {
     final imageUrl = artwork.imageUrl?.trim() ?? '';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      color: Colors.white,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        side: const BorderSide(color: Color(0xFFEDE8F4)),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderSoft),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         leading: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           child: SizedBox(
-            width: 52,
-            height: 52,
+            width: 48,
+            height: 48,
             child: imageUrl.isNotEmpty
                 ? Image.network(
                     imageUrl,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [artwork.color1, artwork.color2],
-                        ),
-                      ),
-                      child: const Icon(Icons.broken_image_outlined, color: Colors.white),
-                    ),
+                    errorBuilder: (_, _, _) => _artThumbPlaceholder(artwork),
                   )
-                : Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [artwork.color1, artwork.color2],
-                      ),
-                    ),
-                    child: const Icon(Icons.image_outlined, color: Colors.white),
-                  ),
+                : _artThumbPlaceholder(artwork),
           ),
         ),
         title: Text(
@@ -1933,320 +574,998 @@ if (status != 'completed')
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            fontSize: 13.5,
+            color: textDark,
           ),
         ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: Text(
-            '${artwork.creator} • ${artwork.category}',
-            maxLines: 2,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Colors.grey,
-            ),
-          ),
+        subtitle: Text(
+          '${artwork.creator} • ${artwork.category}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, color: textMuted),
         ),
         trailing: PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert_rounded, color: textMuted),
           onSelected: (value) async {
-            if (value == 'detail') {
-              _showArtworkDetail(context, artwork);
+            if (value == 'comments') {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DetailPostinganPage(artwork: artwork),
+                ),
+              );
             } else if (value == 'note') {
-              _showModerationNoteDialog(context, artwork);
+              _showModerationNoteDialog(artwork, deleting: false);
             } else if (value == 'delete') {
-              _confirmDelete(context, artwork, store);
+              _showModerationNoteDialog(artwork, deleting: true);
             } else if (value == 'restore') {
-              await _restoreArtwork(context, artwork);
+              await _restoreArtwork(artwork);
             } else if (value == 'permanent') {
-              await _permanentlyDeleteArtwork(context, artwork);
+              await _permanentlyDeleteArtwork(artwork);
             }
           },
-          itemBuilder: (context) => artwork.status == 'terhapus'
+          itemBuilder: (_) => artwork.status == 'terhapus'
               ? const [
-                  PopupMenuItem(value: 'detail', child: Text('Detail')),
-                  PopupMenuItem(value: 'restore', child: Row(children: [Icon(Icons.restore, size: 18), SizedBox(width: 8), Text('Pulihkan')])),
-                  PopupMenuItem(value: 'permanent', child: Row(children: [Icon(Icons.delete_forever, color: Colors.red, size: 18), SizedBox(width: 8), Text('Hapus Permanen', style: TextStyle(color: Colors.red))])),
+                  PopupMenuItem(
+                    value: 'restore',
+                    child: Row(
+                      children: [
+                        Icon(Icons.restore_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('Pulihkan'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'permanent',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_forever_rounded,
+                          size: 18,
+                          color: Colors.red,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Hapus Permanen',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ],
+                    ),
+                  ),
                 ]
               : const [
-                  PopupMenuItem(value: 'detail', child: Text('Detail')),
-                  PopupMenuItem(value: 'note', child: Row(children: [Icon(Icons.note_alt_outlined, size: 18), SizedBox(width: 8), Text('Beri Catatan')])),
-                  PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, color: Colors.red, size: 18), SizedBox(width: 8), Text('Hapus', style: TextStyle(color: Colors.red))])),
+                  PopupMenuItem(
+                    value: 'comments',
+                    child: Row(
+                      children: [
+                        Icon(Icons.comment_outlined, size: 18),
+                        SizedBox(width: 8),
+                        Text('Kelola Komentar'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'note',
+                    child: Row(
+                      children: [
+                        Icon(Icons.warning_amber_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('Beri Peringatan'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: Colors.red,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Hapus Postingan',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
         ),
       ),
     );
   }
 
-  // ================= POST DETAIL =================
+  Widget _artThumbPlaceholder(Artwork artwork) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [artwork.color1, artwork.color2]),
+      ),
+      child: const Icon(Icons.image_outlined, color: Colors.white, size: 20),
+    );
+  }
 
-  void _showArtworkDetail(
-    BuildContext context,
-    Artwork artwork,
-  ) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Detail Postingan'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+  // ================= 3. PENGGUNA =================
+
+  Widget _buildUserManagement() {
+    return StreamBuilder(
+      stream: FirebaseFirestore.instance.collection('users').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final docs = snapshot.data?.docs ?? [];
+
+        final filtered = docs.where((doc) {
+          final data = doc.data();
+          final status = (data['status'] ?? 'active').toString();
+          final name = (data['displayName'] ?? '').toString().toLowerCase();
+          final uname = (data['username'] ?? '').toString().toLowerCase();
+
+          final matchesSearch =
+              userSearchQuery.isEmpty ||
+              name.contains(userSearchQuery) ||
+              uname.contains(userSearchQuery);
+
+          final matchesFilter = switch (userFilter) {
+            1 => status == 'active',
+            2 =>
+              status == 'needs_attention' ||
+                  status == 'sanctioned' ||
+                  status == 'suspended',
+            3 => status == 'deactivated' || status == 'banned',
+            _ => true,
+          };
+
+          return matchesSearch && matchesFilter;
+        }).toList();
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                artwork.title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 17,
+              TextField(
+                controller: userSearchController,
+                onChanged: (value) {
+                  _userSearchDebounce?.cancel();
+                  _userSearchDebounce = Timer(
+                    const Duration(milliseconds: 250),
+                    () {
+                      if (!mounted) return;
+                      setState(
+                        () => userSearchQuery = value.toLowerCase().trim(),
+                      );
+                    },
+                  );
+                },
+                decoration: InputDecoration(
+                  hintText: 'Cari nama atau username...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: borderSoft),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: borderSoft),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
-              Text('Kreator: ${artwork.creator}'),
-              Text('Kategori: ${artwork.category}'),
-              Text('Apresiasi: ${artwork.likes}'),
-              const SizedBox(height: 12),
-              const Text(
-                'Deskripsi:',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _filterChip('Semua (${docs.length})', userFilter == 0, () {
+                    setState(() => userFilter = 0);
+                  }),
+                  _filterChip('Aktif', userFilter == 1, () {
+                    setState(() => userFilter = 1);
+                  }),
+                  _filterChip('Dibatasi / Suspend', userFilter == 2, () {
+                    setState(() => userFilter = 2);
+                  }),
+                  _filterChip('Nonaktif', userFilter == 3, () {
+                    setState(() => userFilter = 3);
+                  }),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(artwork.description),
+              const SizedBox(height: 12),
+              Expanded(
+                child: filtered.isEmpty
+                    ? _emptyBox('Pengguna tidak ditemukan.')
+                    : ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final doc = filtered[index];
+                          final user = {...doc.data(), '_docId': doc.id};
+                          final name =
+                              (user['displayName'] ?? 'Tanpa Nama').toString();
+                          final uname = (user['username'] ?? '').toString();
+                          final status =
+                              (user['status'] ?? 'active').toString();
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: borderSoft),
+                            ),
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: lightPurple,
+                                child: Text(
+                                  name.isNotEmpty
+                                      ? name[0].toUpperCase()
+                                      : 'U',
+                                  style: const TextStyle(
+                                    color: primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                        color: textDark,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _statusBadge(status),
+                                ],
+                              ),
+                              subtitle: Text(
+                                '@$uname • ${user['email'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: textMuted,
+                                ),
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right_rounded,
+                                color: textMuted,
+                              ),
+                              onTap: () => _showManageUserDialog(user),
+                            ),
+                          );
+                        },
+                      ),
+              ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Tutup'),
-            ),
-          ],
         );
       },
     );
   }
 
-  // ================= DELETE POST =================
+  // ================= 4. LAPORAN =================
 
-  void _confirmDelete(BuildContext context, Artwork artwork, CreArtStore store) {
-    _showModerationNoteDialog(context, artwork, deleting: true);
-  }
+  Widget _buildReportManagement() {
+    return StreamBuilder(
+      stream: FirebaseFirestore.instance.collection('reports').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final reports = snapshot.data?.docs ?? [];
+        final pendingCount = reports
+            .where((r) => (r.data()['status'] ?? 'pending') != 'completed')
+            .length;
+        final doneCount = reports.length - pendingCount;
 
-  Future<void> _showModerationNoteDialog(BuildContext context, Artwork artwork, {bool deleting = false}) async {
-    final noteController = TextEditingController();
-    bool notifyUser = true;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
-        title: Text(deleting ? 'Hapus Postingan' : 'Catatan Moderasi'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(deleting ? 'Postingan akan dipindahkan ke Sampah.' : 'Tambahkan catatan untuk kreator postingan.'),
-          const SizedBox(height: 12),
-          TextField(controller: noteController, maxLines: 3, decoration: const InputDecoration(labelText: 'Catatan (opsional)', border: OutlineInputBorder())),
-          const SizedBox(height: 8),
-          CheckboxListTile(contentPadding: EdgeInsets.zero, value: notifyUser, title: const Text('Simpan notifikasi untuk pengguna'), onChanged: (v) => setDialogState(() => notifyUser = v ?? false),
+        final filtered = reports.where((r) {
+          final st = (r.data()['status'] ?? 'pending').toString();
+          if (reportFilter == 0) return st != 'completed';
+          if (reportFilter == 1) return st == 'completed';
+          return true;
+        }).toList();
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  _filterChip('Menunggu ($pendingCount)', reportFilter == 0, () {
+                    setState(() => reportFilter = 0);
+                  }),
+                  _filterChip('Selesai ($doneCount)', reportFilter == 1, () {
+                    setState(() => reportFilter = 1);
+                  }),
+                  _filterChip('Semua (${reports.length})', reportFilter == 2, () {
+                    setState(() => reportFilter = 2);
+                  }),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (filtered.isEmpty)
+                _emptyBox('Tidak ada laporan pada filter ini.')
+              else
+                ...filtered.map((report) {
+                  final data = report.data();
+                  final isComment = data['type'] == 'comment';
+                  final status = (data['status'] ?? 'pending').toString();
+                  final isDone = status == 'completed';
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: borderSoft),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isComment
+                                    ? const Color(0xFFFFF3E0)
+                                    : lightPurple,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                isComment ? 'KOMENTAR' : 'POSTINGAN',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: isComment
+                                      ? const Color(0xFFE67E22)
+                                      : primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                (data['reason'] ?? 'Laporan').toString(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                  color: textDark,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (isDone ? Colors.green : Colors.orange)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                isDone ? 'Selesai' : 'Menunggu',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDone ? Colors.green : Colors.orange,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Target: ${data['artworkTitle'] ?? '-'}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: textDark,
+                          ),
+                        ),
+                        if ((data['description'] ?? '').toString().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              data['description'].toString(),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: textMuted,
+                              ),
+                            ),
+                          ),
+                        if (!isDone) ...[
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: ElevatedButton(
+                              onPressed: () =>
+                                  _showReportActionDialog(report.id, data),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const Text('Tindak Lanjut'),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }),
+            ],
           ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Batal')),
-          ElevatedButton(onPressed: () async {
-            try {
-              final doc = FirebaseFirestore.instance.collection('artworks').doc(artwork.id);
-              final note = noteController.text.trim();
-              final updates = <String, dynamic>{
-                'moderationNote': note,
-                'notifyUser': notifyUser,
-                'moderatedAt': FieldValue.serverTimestamp(),
-                'moderatedBy': 'Admin CreArt',
-              };
-              if (deleting) {
-                updates.addAll({'status': 'terhapus', 'deletedAt': FieldValue.serverTimestamp(), 'deletedBy': 'Admin CreArt'});
-              }
-              await doc.update(updates);
-              // Notification record is stored; recipient delivery requires creator UID on the artwork.
-              if (notifyUser && note.isNotEmpty) {
-                await FirebaseFirestore.instance.collection('notifications').add({
-                  'userId': artwork.ownerUid,
-                  'artworkId': artwork.id,
-                  'artworkTitle': artwork.title,
-                  'creator': artwork.creator,
-                  'message': note,
-                  'type': deleting ? 'post_removed' : 'moderation_note',
-                  'createdAt': FieldValue.serverTimestamp(),
-                  'read': false,
-                });
-              }
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(deleting ? 'Postingan dipindahkan ke Sampah.' : 'Catatan moderasi tersimpan.')));
-            } catch (e) {
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gagal menyimpan moderasi.')));
-            }
-          }, child: Text(deleting ? 'Pindahkan ke Sampah' : 'Simpan Catatan')),
-        ],
-      )),
+        );
+      },
     );
-    noteController.dispose();
   }
 
+  // ================= DIALOGS & ACTIONS =================
 
-  Future<void> _restoreArtwork(BuildContext context, Artwork artwork) async {
-    try {
-      await FirebaseFirestore.instance.collection('artworks').doc(artwork.id).update({
-        'status': 'aktif', 'restoredAt': FieldValue.serverTimestamp(), 'restoredBy': 'Admin CreArt'
-      });
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Postingan berhasil dipulihkan.')));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Gagal memulihkan postingan.')));
-    }
-  }
+  Future<void> _showManageUserDialog(Map<String, dynamic> user) async {
+    final targetUid = user['_docId'].toString();
+    final currentStatus = (user['status'] ?? 'active').toString();
 
-
-  Future<void> _permanentlyDeleteArtwork(
-    BuildContext context, Artwork artwork) async {
-  final reasonController = TextEditingController();
-
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Hapus Permanen?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Postingan "${artwork.title}" akan dihapus permanen dan tidak dapat dipulihkan.',
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: reasonController,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Alasan penghapusan',
-              hintText: 'Masukkan alasan Admin menghapus postingan...',
-              border: OutlineInputBorder(),
+    final selectedStatus = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          user['displayName']?.toString() ?? 'Kelola Pengguna',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '@${user['username'] ?? '-'} • Status: ${_statusLabel(currentStatus)}',
+              style: const TextStyle(fontSize: 12.5, color: textMuted),
             ),
+            const Divider(height: 22),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.check_circle, color: Colors.green),
+              title: const Text('Aktifkan Akun'),
+              onTap: () => Navigator.pop(ctx, 'active'),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.block_rounded, color: Colors.orange),
+              title: const Text('Batasi Posting Sementara'),
+              onTap: () => Navigator.pop(ctx, 'needs_attention'),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.lock_outline, color: Colors.purple),
+              title: const Text('Suspensi Sementara'),
+              onTap: () => Navigator.pop(ctx, 'suspended'),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.person_off_rounded, color: Colors.red),
+              title: const Text(
+                'Nonaktifkan Akun',
+                style: TextStyle(color: Colors.red),
+              ),
+              onTap: () => Navigator.pop(ctx, 'deactivated'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (selectedStatus == null || !mounted) return;
+
+    String reason = '';
+    int durationDays = 3;
+    final needsDuration =
+        selectedStatus == 'needs_attention' || selectedStatus == 'suspended';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Text(_statusLabel(selectedStatus)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                onChanged: (v) => reason = v,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: selectedStatus == 'active'
+                      ? 'Catatan (opsional)'
+                      : 'Alasan tindakan *',
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (needsDuration) ...[
+                const SizedBox(height: 14),
+                DropdownButtonFormField<int>(
+                  initialValue: durationDays,
+                  decoration: const InputDecoration(
+                    labelText: 'Durasi',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [1, 3, 7, 14, 30]
+                      .map((d) => DropdownMenuItem(value: d, child: Text('$d hari')))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setS(() => durationDays = v);
+                  },
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: selectedStatus == 'deactivated'
+                  ? ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                    )
+                  : null,
+              onPressed: () {
+                if (selectedStatus != 'active' && reason.trim().isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Alasan wajib diisi!')),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final userRef = FirebaseFirestore.instance.collection('users').doc(targetUid);
+    final trimmedReason = reason.trim();
+
+    if (selectedStatus == 'active') {
+      await userRef.set({
+        'status': 'active',
+        'moderationReason': FieldValue.delete(),
+        'moderationDuration': FieldValue.delete(),
+        'moderationEndDate': FieldValue.delete(),
+      }, SetOptions(merge: true));
+      await store.sendModerationNotification(
+        userId: targetUid,
+        artworkId: '',
+        message: 'Akun kamu telah diaktifkan kembali oleh Admin CreArt.',
+      );
+    } else if (selectedStatus == 'deactivated') {
+      await store.deactivateUserAccount(
+        targetUid: targetUid,
+        reason: trimmedReason,
+      );
+    } else {
+      await store.restrictUserPosting(
+        targetUid: targetUid,
+        reason: trimmedReason,
+        durationDays: durationDays,
+        status: selectedStatus,
+      );
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Status diubah ke ${_statusLabel(selectedStatus)} & notifikasi dikirim.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showReportActionDialog(
+    String reportId,
+    Map<String, dynamic> reportData,
+  ) async {
+    final isComment = reportData['type'] == 'comment';
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Tindak Lanjut Laporan'),
+        content: Text(
+          isComment
+              ? 'Pilih tindakan untuk komentar yang dilaporkan ini.'
+              : 'Pilih tindakan untuk postingan yang dilaporkan ini.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'dismiss'),
+            child: const Text('Abaikan'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'warning'),
+            child: const Text('Beri Peringatan'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, 'delete'),
+            child: Text(isComment ? 'Hapus Komentar' : 'Hapus Postingan'),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.red,
-            foregroundColor: Colors.white,
-          ),
-          onPressed: () {
-            if (reasonController.text.trim().isEmpty) {
-              ScaffoldMessenger.of(dialogContext).showSnackBar(
-                const SnackBar(
-                  content: Text('Alasan penghapusan wajib diisi.'),
-                ),
-              );
-              return;
-            }
+    );
 
-            Navigator.pop(dialogContext, true);
-          },
-          child: const Text('Hapus Permanen'),
-        ),
-      ],
-    ),
-  );
+    if (action == null) return;
 
-  if (confirmed != true) {
-    reasonController.dispose();
-    return;
+    final firestore = FirebaseFirestore.instance;
+    final artworkId = (reportData['artworkId'] ?? '').toString();
+    final commentId = (reportData['commentId'] ?? '').toString();
+    final artworkTitle = (reportData['artworkTitle'] ?? 'Konten').toString();
+    final reason = (reportData['reason'] ?? 'Pelanggaran pedoman').toString();
+    final targetUid = (reportData['reportedUserId'] ?? '').toString();
+
+    if (action == 'delete') {
+      if (isComment && commentId.isNotEmpty) {
+        await firestore.collection('comments').doc(commentId).delete();
+      } else if (artworkId.isNotEmpty) {
+        await firestore.collection('artworks').doc(artworkId).update({
+          'status': 'terhapus',
+          'deletedAt': FieldValue.serverTimestamp(),
+          'deletedBy': 'Admin CreArt',
+        });
+      }
+    }
+
+    await firestore.collection('reports').doc(reportId).update({
+      'status': 'completed',
+      'moderationAction': action,
+      'processedAt': FieldValue.serverTimestamp(),
+    });
+
+    if ((action == 'warning' || action == 'delete') && targetUid.isNotEmpty) {
+      final msg = action == 'warning'
+          ? 'Peringatan dari Admin terkait $artworkTitle. Alasan: $reason.'
+          : isComment
+              ? 'Komentar kamu pada $artworkTitle dihapus oleh Admin. Alasan: $reason.'
+              : 'Postingan "$artworkTitle" dihapus oleh Admin. Alasan: $reason.';
+
+      await store.sendModerationNotification(
+        userId: targetUid,
+        artworkId: artworkId,
+        message: msg,
+      );
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Laporan berhasil ditindaklanjuti.')),
+    );
   }
 
-  final reason = reasonController.text.trim();
-  reasonController.dispose();
+  Future<void> _showModerationNoteDialog(
+    Artwork artwork, {
+    required bool deleting,
+  }) async {
+    final noteController = TextEditingController();
 
-  try {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(deleting ? 'Hapus Postingan?' : 'Beri Peringatan'),
+        content: TextField(
+          controller: noteController,
+          maxLines: 3,
+          decoration: InputDecoration(
+            labelText: deleting ? 'Alasan penghapusan (opsional)' : 'Pesan peringatan',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: deleting
+                ? ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
+                  )
+                : null,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(deleting ? 'Hapus' : 'Kirim'),
+          ),
+        ],
+      ),
+    );
+
+    final note = noteController.text.trim();
+    noteController.dispose();
+    if (confirmed != true) return;
+
+    if (deleting) {
+      await store.deleteArtwork(
+        artwork.id,
+        moderationMessage: note.isNotEmpty
+            ? 'Postingan "${artwork.title}" dihapus oleh Admin. Alasan: $note'
+            : 'Postingan "${artwork.title}" dihapus oleh Admin karena tidak sesuai pedoman komunitas.',
+      );
+    } else if (note.isNotEmpty) {
+      final targetUid = artwork.ownerUid.isNotEmpty
+          ? artwork.ownerUid
+          : (artwork.creatorUid ?? '');
+      if (targetUid.isNotEmpty) {
+        await store.sendModerationNotification(
+          userId: targetUid,
+          artworkId: artwork.id,
+          message: 'Peringatan pada "${artwork.title}": $note',
+        );
+      }
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          deleting
+              ? 'Postingan dihapus & peringatan dikirim.'
+              : 'Peringatan berhasil dikirim.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _restoreArtwork(Artwork artwork) async {
+    await FirebaseFirestore.instance
+        .collection('artworks')
+        .doc(artwork.id)
+        .update({'status': 'aktif'});
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Postingan dipulihkan.')),
+    );
+  }
+
+  Future<void> _permanentlyDeleteArtwork(Artwork artwork) async {
     await FirebaseFirestore.instance
         .collection('artworks')
         .doc(artwork.id)
         .delete();
-
-    // Kirim notifikasi kepada pemilik postingan
-    if (artwork.ownerUid.isNotEmpty) {
-      await FirebaseFirestore.instance.collection('notifications').add({
-        'userId': artwork.ownerUid,
-        'artworkId': artwork.id,
-        'title': 'Pemberitahuan Moderasi',
-        'message': 'Postingan "${artwork.title}" dihapus oleh Admin. Alasan: $reason',
-        'type': 'moderation',
-        'isRead': false,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    }
-
     if (!mounted) return;
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Postingan dihapus permanen.')),
     );
-  } catch (_) {
-    if (!mounted) return;
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Gagal menghapus postingan permanen.')),
+  Future<void> _confirmLogout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Keluar dari Admin?'),
+        content: const Text('Kamu akan kembali ke halaman login.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await FirebaseAuth.instance.signOut();
+    }
+  }
+
+  // ================= HELPERS =================
+
+  Widget _buildModerationHistory() {
+    return StreamBuilder(
+      stream: FirebaseFirestore.instance
+          .collection('notifications')
+          .where('type', whereIn: ['moderation', 'moderation_note', 'post_removed'])
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final docs = (snapshot.data?.docs ?? []).toList()
+          ..sort((a, b) {
+            final ta = a.data()['createdAt'] as Timestamp?;
+            final tb = b.data()['createdAt'] as Timestamp?;
+            return (tb?.millisecondsSinceEpoch ?? 0).compareTo(
+              ta?.millisecondsSinceEpoch ?? 0,
+            );
+          });
+
+        if (docs.isEmpty) return _emptyBox('Belum ada riwayat moderasi.');
+
+        return Column(
+          children: docs.map((doc) {
+            final data = doc.data();
+            return Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: borderSoft),
+              ),
+              child: Text(
+                (data['message'] ?? '-').toString(),
+                style: const TextStyle(fontSize: 13, color: textDark),
+              ),
+            );
+          }).toList(),
+        );
+      },
     );
   }
-}
 
-
- // ================= LOGOUT =================
-Widget _buildLogoutButton() {
-  return OutlinedButton.icon(
-    onPressed: () async {
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Logout Admin'),
-          content: const Text('Apakah kamu yakin ingin keluar?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
+  Widget _compactStatCard(
+    String label,
+    String value,
+    IconData icon,
+    Color color, {
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderSoft),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(icon, color: color, size: 20),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text(
-                'Keluar',
-                style: TextStyle(color: Colors.red),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: textDark,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5, color: textMuted),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-      );
-
-      if (confirm == true) {
-        await FirebaseAuth.instance.signOut();
-
-        if (!mounted) return;
-
-        if (confirm == true) {
-  await FirebaseAuth.instance.signOut();
-}
-      }
-    },
-    icon: const Icon(Icons.logout, color: Colors.red),
-    label: const Text(
-      'Logout',
-      style: TextStyle(color: Colors.red),
-    ),
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(double.infinity, 48),
-      side: const BorderSide(color: Colors.redAccent),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _filterChip(String label, bool selected, VoidCallback onTap) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      selectedColor: lightPurple,
+      backgroundColor: Colors.white,
+      side: BorderSide(color: selected ? primary : borderSoft),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        color: selected ? primary : textDark,
+      ),
+      onSelected: (_) => onTap(),
+    );
+  }
+
+  Widget _statusBadge(String status) {
+    final color = switch (status) {
+      'needs_attention' || 'sanctioned' => Colors.orange,
+      'suspended' => Colors.purple,
+      'deactivated' || 'banned' => Colors.red,
+      _ => Colors.green,
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        _statusLabel(status),
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  String _statusLabel(String status) {
+    return switch (status) {
+      'needs_attention' => 'Batasi Post',
+      'sanctioned' => 'Disanksi',
+      'suspended' => 'Suspensi',
+      'deactivated' || 'banned' => 'Nonaktif',
+      _ => 'Aktif',
+    };
+  }
+
+  Widget _emptyBox(String text) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderSoft),
+      ),
+      child: Center(
+        child: Text(text, style: const TextStyle(color: textMuted)),
+      ),
+    );
+  }
 }
-      }

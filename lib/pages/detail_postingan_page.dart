@@ -1,15 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
 import '../creart_store.dart';
 
 class DetailPostinganPage extends StatefulWidget {
   final Artwork artwork;
 
-  const DetailPostinganPage({
-    super.key,
-    required this.artwork,
-  });
+  const DetailPostinganPage({super.key, required this.artwork});
 
   @override
   State<DetailPostinganPage> createState() => _DetailPostinganPageState();
@@ -18,16 +16,7 @@ class DetailPostinganPage extends StatefulWidget {
 class _DetailPostinganPageState extends State<DetailPostinganPage> {
   final CreArtStore _store = CreArtStore.instance;
   final TextEditingController _commentController = TextEditingController();
-
-  final Map<String, List> _commentsByArtworkId = {
-    '1': [
-      {
-        'author': 'Ayu Laras',
-        'time': '15 menit lalu',
-        'text': 'Suka suasananya, terasa hangat!',
-      },
-    ],
-  };
+  bool _isSendingComment = false;
 
   @override
   void dispose() {
@@ -35,369 +24,840 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
     super.dispose();
   }
 
-  void _submitComment(String artworkId) {
+  Future<void> _submitComment(Artwork artwork) async {
     final text = _commentController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isSendingComment) return;
 
-    setState(() {
-      final list = _commentsByArtworkId.putIfAbsent(artworkId, () => []);
-      list.insert(0, {
-        'author': _store.userName,
-        'time': 'Baru saja',
-        'text': text,
-      });
+    setState(() => _isSendingComment = true);
+    try {
+      await _store.addArtworkComment(artwork: artwork, text: text);
       _commentController.clear();
-    });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal mengirim komentar: $e')));
+    } finally {
+      if (mounted) setState(() => _isSendingComment = false);
+    }
   }
-void _showReportDialog() {
-  String selectedReason = 'Konten tidak pantas';
-  final descriptionController = TextEditingController();
 
-  final reasons = [
-    'Konten tidak pantas',
-    'Spam',
-    'Pelecehan atau perundungan',
-    'Plagiarisme',
-    'Konten menyesatkan',
-    'Lainnya',
-  ];
-
-  showDialog(
-    context: context,
-    builder: (dialogContext) {
-      return StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          return AlertDialog(
-            title: const Text('Laporkan Postingan'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Pilih alasan laporan:'),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
-                    value: selectedReason,
-                    items: reasons.map((reason) {
-                      return DropdownMenuItem(
-                        value: reason,
-                        child: Text(
-                          reason,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setDialogState(() {
-                          selectedReason = value;
-                        });
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Keterangan tambahan (opsional):'),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: descriptionController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      hintText: 'Jelaskan masalah pada postingan ini...',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  descriptionController.dispose();
-                  Navigator.pop(dialogContext);
-                },
-                child: const Text('Batal'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-  final user = FirebaseAuth.instance.currentUser;
-
-  if (user == null) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Silakan login terlebih dahulu')),
+  Future<void> _confirmDeleteComment(
+    ArtworkComment comment, {
+    required bool byAdmin,
+  }) async {
+    final reasonController = TextEditingController(
+      text:
+          'Komentar kamu dihapus oleh Admin karena tidak sesuai pedoman komunitas CreArt.',
     );
-    return;
-  }
 
-  try {
-  // Simpan laporan
-  await FirebaseFirestore.instance.collection('reports').add({
-    'reporterId': user.uid,
-    'reportedUserId': widget.artwork.ownerUid,
-    'artworkId': widget.artwork.id,
-    'artworkTitle': widget.artwork.title,
-    'reason': selectedReason,
-    'description': descriptionController.text.trim(),
-    'status': 'pending',
-    'createdAt': FieldValue.serverTimestamp(),
-  });
-
-// Kirim pemberitahuan kepada pemilik karya
-  if (widget.artwork.ownerUid.isNotEmpty &&
-      widget.artwork.ownerUid != user.uid) {
-    await FirebaseFirestore.instance.collection('notifications').add({
-      'userId': widget.artwork.ownerUid,
-      'artworkId': widget.artwork.id,
-      'artworkTitle': widget.artwork.title,
-      'message':
-          'Karya "${widget.artwork.title}" telah dilaporkan oleh pengguna '
-          'dan sedang ditinjau oleh Admin CreArt. Karya kamu masih dapat '
-          'diakses selama proses peninjauan berlangsung.',
-      'type': 'report_received',
-      'createdAt': FieldValue.serverTimestamp(),
-      'read': false,
-    });
-  }
-
-  descriptionController.dispose();
-  Navigator.pop(context);
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Laporan berhasil dikirim!')),
-  );
-} catch (e) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Gagal mengirim laporan')),
-  );
-}
-},
-                child: const Text('Kirim Laporan'),
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          byAdmin ? 'Hapus Komentar (Admin)' : 'Hapus Komentar?',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              byAdmin
+                  ? 'Komentar dari ${comment.authorName} akan dihapus dan pengguna akan menerima notifikasi peringatan.'
+                  : 'Apakah kamu yakin ingin menghapus komentar ini?',
+            ),
+            if (byAdmin) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Pesan peringatan untuk pengguna',
+                ),
               ),
             ],
-          );
-        },
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFD14338),
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    final reason = reasonController.text.trim();
+    reasonController.dispose();
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _store.deleteComment(
+        comment: comment,
+        byAdmin: byAdmin,
+        moderationReason: reason.isNotEmpty
+            ? reason
+            : 'Komentar kamu dihapus oleh Admin karena melanggar pedoman komunitas.',
       );
-    },
-  );
-}
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            byAdmin
+                ? 'Komentar dihapus & peringatan dikirim ke pengguna.'
+                : 'Komentar berhasil dihapus.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menghapus komentar: $e')));
+    }
+  }
+
+  void _showReportPostDialog(Artwork artwork) {
+    String selectedReason = 'Konten tidak pantas';
+    final descriptionController = TextEditingController();
+
+    final reasons = [
+      'Konten tidak pantas',
+      'Spam',
+      'Pelecehan atau perundungan',
+      'Plagiarisme',
+      'Konten menyesatkan',
+      'Lainnya',
+    ];
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: const Text(
+                'Laporkan Postingan',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Pilih alasan laporan:'),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedReason,
+                      items: reasons.map((reason) {
+                        return DropdownMenuItem(
+                          value: reason,
+                          child: Text(
+                            reason,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => selectedReason = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Keterangan tambahan (opsional):'),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: descriptionController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        hintText: 'Jelaskan masalah pada postingan ini...',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    descriptionController.dispose();
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD14338),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final user = FirebaseAuth.instance.currentUser;
+                    if (user == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Silakan login terlebih dahulu'),
+                        ),
+                      );
+                      return;
+                    }
+
+                    final targetUid = artwork.ownerUid.isNotEmpty
+                        ? artwork.ownerUid
+                        : (artwork.creatorUid ?? '');
+
+                    try {
+                      await FirebaseFirestore.instance
+                          .collection('reports')
+                          .add({
+                            'type': 'post',
+                            'reporterId': user.uid,
+                            'reportedUserId': targetUid,
+                            'artworkId': artwork.id,
+                            'artworkTitle': artwork.title,
+                            'reason': selectedReason,
+                            'description': descriptionController.text.trim(),
+                            'status': 'pending',
+                            'createdAt': FieldValue.serverTimestamp(),
+                          });
+
+                      if (targetUid.isNotEmpty && targetUid != user.uid) {
+                        await FirebaseFirestore.instance
+                            .collection('notifications')
+                            .add({
+                              'userId': targetUid,
+                              'artworkId': artwork.id,
+                              'artworkTitle': artwork.title,
+                              'title': 'Laporan Karya',
+                              'message':
+                                  'Karya "${artwork.title}" telah dilaporkan oleh pengguna '
+                                  'dan sedang ditinjau oleh Admin CreArt.',
+                              'type': 'report_received',
+                              'createdAt': FieldValue.serverTimestamp(),
+                              'isRead': false,
+                              'read': false,
+                            });
+                      }
+
+                      descriptionController.dispose();
+                      if (!dialogContext.mounted) return;
+                      Navigator.pop(dialogContext);
+
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Laporan postingan berhasil dikirim!'),
+                        ),
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gagal mengirim laporan')),
+                      );
+                    }
+                  },
+                  child: const Text('Kirim Laporan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showReportCommentDialog(Artwork artwork, ArtworkComment comment) {
+    String selectedReason = 'Ujaran kebencian / kasar';
+    final descriptionController = TextEditingController();
+
+    final reasons = [
+      'Ujaran kebencian / kasar',
+      'Spam atau promosi',
+      'Pelecehan atau perundungan',
+      'Konten tidak pantas',
+      'Lainnya',
+    ];
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              title: const Text(
+                'Laporkan Komentar',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F3FC),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '"${comment.text}" — ${comment.authorName}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontStyle: FontStyle.italic,
+                          color: Color(0xFF4B4563),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Pilih alasan laporan:'),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedReason,
+                      items: reasons.map((reason) {
+                        return DropdownMenuItem(
+                          value: reason,
+                          child: Text(
+                            reason,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => selectedReason = value);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Keterangan tambahan (opsional):'),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: descriptionController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        hintText: 'Jelaskan masalah pada komentar ini...',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    descriptionController.dispose();
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD14338),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final user = FirebaseAuth.instance.currentUser;
+                    if (user == null) return;
+
+                    final extra = descriptionController.text.trim();
+                    final fullDesc =
+                        'Komentar oleh ${comment.authorName}: "${comment.text}"'
+                        '${extra.isNotEmpty ? ' | Catatan: $extra' : ''}';
+
+                    try {
+                      await FirebaseFirestore.instance
+                          .collection('reports')
+                          .add({
+                            'type': 'comment',
+                            'commentId': comment.id,
+                            'commentText': comment.text,
+                            'reporterId': user.uid,
+                            'reportedUserId': comment.authorUid,
+                            'artworkId': artwork.id,
+                            'artworkTitle':
+                                '[Komentar] ${artwork.title}',
+                            'reason': selectedReason,
+                            'description': fullDesc,
+                            'status': 'pending',
+                            'createdAt': FieldValue.serverTimestamp(),
+                          });
+
+                      descriptionController.dispose();
+                      if (!dialogContext.mounted) return;
+                      Navigator.pop(dialogContext);
+
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Laporan komentar berhasil dikirim!'),
+                        ),
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Gagal mengirim laporan komentar'),
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('Kirim Laporan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _formatTime(DateTime dateTime) {
+    final diff = DateTime.now().difference(dateTime);
+    if (diff.inMinutes < 1) return 'baru saja';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} menit lalu';
+    if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+    return '${diff.inDays} hari lalu';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
     return AnimatedBuilder(
       animation: _store,
       builder: (context, child) {
-        final Artwork artwork = _store.artworks.cast<Artwork?>().firstWhere(
+        final Artwork artwork =
+            _store.artworks.cast<Artwork?>().firstWhere(
               (item) => item?.id == widget.artwork.id && item!.id.isNotEmpty,
               orElse: () => widget.artwork,
             ) ??
             widget.artwork;
 
-        final comments = _commentsByArtworkId[artwork.id] ?? const [];
-final isUnderReview = artwork.status == 'under_review';
+        final isUnderReview = artwork.status == 'under_review';
+        final isAdmin = _store.isCurrentUserAdmin;
+        final handle = '@${artwork.creator.toLowerCase().replaceAll(' ', '')}';
+        final targetUid = artwork.ownerUid.isNotEmpty
+            ? artwork.ownerUid
+            : (artwork.creatorUid ?? '');
+        final isOwnArtwork = targetUid == _store.currentUserId;
+        final isFollowing = _store.isFollowing(targetUid);
+
         return Scaffold(
+          backgroundColor: const Color(0xFFF8F7FC),
           resizeToAvoidBottomInset: true,
           appBar: AppBar(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(
+                Icons.chevron_left_rounded,
+                size: 30,
+                color: Color(0xFF1E1B3A),
+              ),
               onPressed: () => Navigator.pop(context),
             ),
-            title: const Text(
-              'Detail karya',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF5B4BDB), Color(0xFF9B6BFF)],
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.palette_outlined,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Detail Karya',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E1B3A),
+                  ),
+                ),
+              ],
             ),
             centerTitle: true,
-actions: [
-  PopupMenuButton<String>(
-    icon: const Icon(Icons.more_horiz),
-    onSelected: (value) {
-      if (value == 'report') {
-  _showReportDialog();
-}
-    },
-    itemBuilder: (context) => [
-      const PopupMenuItem(
-        value: 'report',
-        child: Row(
-          children: [
-            Icon(Icons.flag_outlined, color: Colors.red),
-            SizedBox(width: 8),
-            Text('Laporkan'),
-          ],
-        ),
-      ),
-    ],
-  ),
-],
+            actions: [
+              IconButton(
+                tooltip: 'Bagikan',
+                icon: const Icon(
+                  Icons.share_outlined,
+                  color: Color(0xFF2D2847),
+                  size: 22,
+                ),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Tautan "${artwork.title}" disalin.'),
+                    ),
+                  );
+                },
+              ),
+              if (!isOwnArtwork)
+                IconButton(
+                  tooltip: 'Laporkan Postingan',
+                  icon: const Icon(
+                    Icons.flag_outlined,
+                    color: Color(0xFFD14338),
+                    size: 22,
+                  ),
+                  onPressed: () => _showReportPostDialog(artwork),
+                ),
+              const SizedBox(width: 4),
+            ],
           ),
           body: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Box Foto Karya
                 Container(
-                  height: 240,
                   width: double.infinity,
+                  height: 275,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    gradient: artwork.imageUrl == null
-                        ? LinearGradient(
-                            colors: [
-                              artwork.color1,
-                              artwork.color2,
-                              const Color(0xFFD8E8E3),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
-                    borderRadius: BorderRadius.circular(16),
+                    color: const Color(0xFFEDE9F8),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x141E1B3A),
+                        blurRadius: 20,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
                   ),
-                  child: artwork.imageUrl != null
-                      ? Image.network(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (artwork.imageUrl != null)
+                        Image.network(
                           artwork.imageUrl!,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Center(
-                            child: Icon(
-                              Icons.palette_outlined,
-                              size: 48,
-                              color: Color(0xFF7052C8),
-                            ),
-                          ),
+                          width: double.infinity,
+                          height: double.infinity,
+                          errorBuilder: (_, _, _) =>
+                              _buildPlaceholder(context, artwork),
                         )
-                      : const Center(
-                          child: Icon(
-                            Icons.palette_outlined,
-                            size: 48,
-                            color: Color(0xFF7052C8),
+                      else
+                        _buildPlaceholder(context, artwork),
+                      Positioned(
+                        right: 12,
+                        bottom: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x1A000000),
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.remove_red_eye_outlined,
+                                size: 15,
+                                color: primary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${artwork.likes + 12}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF1E1B3A),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                ),if (isUnderReview) ...[
-  Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    margin: const EdgeInsets.only(bottom: 16),
-    decoration: BoxDecoration(
-      color: Colors.orange.shade50,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.orange.shade200),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          Icons.shield_outlined,
-          color: Colors.orange.shade800,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Karya sedang dalam peninjauan',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.orange.shade900,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Karya ini mendapatkan laporan dari pengguna dan sedang '
-                'ditinjau oleh Admin CreArt. Belum ada keputusan '
-                'moderasi yang ditetapkan.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.orange.shade900,
-                  height: 1.4,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  ),
-],
-                const SizedBox(height: 16),
-                Text(
-                  artwork.category.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.grey,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  artwork.title,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: Colors.grey[300],
-                      child: const Icon(Icons.person, color: Colors.grey),
+
+                if (isUnderReview) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade50,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.orange.shade200),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            artwork.creator,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.shield_outlined,
+                          color: Colors.orange.shade800,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Karya sedang dalam peninjauan',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.orange.shade900,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Karya ini mendapatkan laporan dari pengguna dan sedang ditinjau oleh Admin CreArt.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.orange.shade900,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            '@${artwork.creator.toLowerCase().replaceAll(' ', '')}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 18),
+
+                // Pill Kategori + Waktu Publikasi
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECE8FD),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        artwork.category.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: primary,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () {},
-                      child: const Text(
-                        'Lihat profil',
-                        style: TextStyle(color: Colors.black),
+                    Text(
+                      'Dipublikasikan ${_formatTime(artwork.createdAt)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF7B768C),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+
+                // Judul Karya
+                Text(
+                  artwork.title,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF1E1B3A),
+                    letterSpacing: -0.4,
+                  ),
+                ),
                 const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+
+                // Kartu Kreator (Avatar + Nama + Verified + Tombol Ikuti Dinamis)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFEDE9F8)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0A5B4BDB),
+                        blurRadius: 14,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: const Color(0xFFECE8FD),
+                        child: Icon(
+                          Icons.person_outline_rounded,
+                          color: primary,
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    artwork.creator,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                      color: Color(0xFF1E1B3A),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Icon(
+                                  Icons.verified_outlined,
+                                  size: 17,
+                                  color: primary,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              handle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF7B768C),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!isOwnArtwork && targetUid.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 36,
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              try {
+                                await _store.toggleFollow(targetUid);
+                              } catch (e) {
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Gagal memperbarui status ikuti: $e',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: isFollowing
+                                  ? const Color(0xFFF1EEFC)
+                                  : primary,
+                              foregroundColor: isFollowing
+                                  ? primary
+                                  : Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                            ),
+                            child: Text(
+                              isFollowing ? 'Mengikuti' : 'Ikuti',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Baris Pill Aksi: Apresiasi, Simpan, Bagikan
+                Row(
                   children: [
-                    _buildActionButton(
-                      context,
-                      artwork.isLiked ? Icons.favorite : Icons.favorite_border,
-                      '${artwork.likes} apresiasi',
-                      isActive: artwork.isLiked,
-                      onPressed: () => _store.toggleLike(artwork),
+                    _buildPillAction(
+                      icon: artwork.isLiked
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      label: '${artwork.likes} apresiasi',
+                      bgColor: const Color(0xFFFFE5EE),
+                      fgColor: const Color(0xFFD6336C),
+                      borderColor: Colors.transparent,
+                      onTap: () => _store.toggleLike(artwork),
                     ),
-                    _buildActionButton(
-                      context,
-                      artwork.isSaved
-                          ? Icons.bookmark
-                          : Icons.bookmark_border,
-                      artwork.isSaved ? 'Tersimpan' : 'Simpan',
-                      isActive: artwork.isSaved,
-                      onPressed: () => _store.toggleSave(artwork),
+                    const SizedBox(width: 8),
+                    _buildPillAction(
+                      icon: artwork.isSaved
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      label: artwork.isSaved ? 'Tersimpan' : 'Simpan',
+                      bgColor: artwork.isSaved
+                          ? const Color(0xFFECE8FD)
+                          : Colors.white,
+                      fgColor: primary,
+                      borderColor: const Color(0xFFEDE9F8),
+                      onTap: () => _store.toggleSave(artwork),
                     ),
-                    _buildActionButton(
-                      context,
-                      Icons.share_outlined,
-                      'Bagikan',
-                      onPressed: () {
+                    const SizedBox(width: 8),
+                    _buildPillAction(
+                      icon: Icons.share_outlined,
+                      label: 'Bagikan',
+                      bgColor: Colors.white,
+                      fgColor: primary,
+                      borderColor: const Color(0xFFEDE9F8),
+                      onTap: () {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Tautan "${artwork.title}" disalin.'),
@@ -408,85 +868,226 @@ actions: [
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  artwork.description,
-                  style: const TextStyle(fontSize: 14, height: 1.5),
-                ),
-                const Divider(height: 36, thickness: 1),
-                Text(
-                  'Komentar (${comments.length})',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (comments.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'Belum ada komentar. Jadilah yang pertama berkomentar!',
-                      style: TextStyle(color: Colors.grey, fontSize: 13),
+
+                // Kotak Deskripsi Lembut
+                if (artwork.description.trim().isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 15,
                     ),
-                  )
-                else
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: comments.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final comment = comments[index];
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(
-                          backgroundColor: Colors.grey[300],
-                          radius: 16,
-                          child: const Icon(
-                            Icons.person,
-                            size: 16,
-                            color: Colors.grey,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3F1FA),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      artwork.description,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Color(0xFF3E3859),
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+
+                const SizedBox(height: 26),
+
+                // Komentar Real-Time dari Firestore
+                StreamBuilder(
+                  stream: _store.commentsStream(artwork.id),
+                  builder: (context, snapshot) {
+                    final comments = snapshot.data ?? const <ArtworkComment>[];
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Komentar (${comments.length})',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                            color: Color(0xFF1E1B3A),
                           ),
                         ),
-                        title: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                comment['author'] ?? 'Pengguna',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
+                        const SizedBox(height: 14),
+                        if (snapshot.connectionState == ConnectionState.waiting)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 20),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        else if (comments.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 34,
+                              horizontal: 20,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF5F3FC),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFE7E2FB),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    color: primary,
+                                    size: 22,
+                                  ),
                                 ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Belum ada komentar',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                    color: Color(0xFF1E1B3A),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                const Text(
+                                  'Jadilah yang pertama berkomentar!',
+                                  style: TextStyle(
+                                    color: Color(0xFF7B768C),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              comment['time'] ?? '',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Colors.grey,
-                              ),
-                            ),
-                          ],
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(comment['text'] ?? ''),
-                        ),
-                      );
-                    },
-                  ),
+                          )
+                        else
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: comments.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final comment = comments[index];
+                              final isOwnComment =
+                                  comment.authorUid == _store.currentUserId;
+                              final canDelete = isAdmin || isOwnComment;
+
+                              return Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: const Color(0xFFEDE9F8),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    CircleAvatar(
+                                      backgroundColor: const Color(0xFFF1EEFC),
+                                      radius: 17,
+                                      child: Icon(
+                                        Icons.person_rounded,
+                                        size: 17,
+                                        color: primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  comment.authorName,
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 13.5,
+                                                    color: Color(0xFF1E1B3A),
+                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              Text(
+                                                _formatTime(comment.createdAt),
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF8C86A0),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            comment.text,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              color: Color(0xFF4B4563),
+                                              height: 1.4,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (!isOwnComment)
+                                      IconButton(
+                                        tooltip: 'Laporkan komentar',
+                                        padding: const EdgeInsets.only(left: 4),
+                                        constraints: const BoxConstraints(),
+                                        icon: const Icon(
+                                          Icons.flag_outlined,
+                                          size: 18,
+                                          color: Color(0xFF8C86A0),
+                                        ),
+                                        onPressed: () =>
+                                            _showReportCommentDialog(
+                                              artwork,
+                                              comment,
+                                            ),
+                                      ),
+                                    if (canDelete)
+                                      IconButton(
+                                        tooltip: isAdmin
+                                            ? 'Hapus komentar (Admin)'
+                                            : 'Hapus komentar',
+                                        padding: const EdgeInsets.only(left: 6),
+                                        constraints: const BoxConstraints(),
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 18,
+                                          color: Color(0xFFD14338),
+                                        ),
+                                        onPressed: () => _confirmDeleteComment(
+                                          comment,
+                                          byAdmin: isAdmin && !isOwnComment,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),
           bottomNavigationBar: SafeArea(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: const BoxDecoration(
                 color: Colors.white,
-                border: Border(top: BorderSide(color: Colors.grey.shade300)),
+                border: Border(top: BorderSide(color: Color(0xFFEDE9F8))),
               ),
               child: Row(
                 children: [
@@ -494,30 +1095,71 @@ actions: [
                     child: TextField(
                       controller: _commentController,
                       textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _submitComment(artwork.id),
+                      onSubmitted: (_) => _submitComment(artwork),
                       decoration: InputDecoration(
                         hintText: 'Tulis komentar...',
-                        hintStyle: const TextStyle(fontSize: 14),
+                        hintStyle: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF8C86A0),
+                        ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(26),
                           borderSide: BorderSide.none,
                         ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(26),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(26),
+                          borderSide: BorderSide(color: primary, width: 1.2),
+                        ),
                         filled: true,
-                        fillColor: Colors.grey[100],
+                        fillColor: const Color(0xFFF5F4FA),
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+                          horizontal: 18,
+                          vertical: 12,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: Icon(
-                      Icons.send,
-                      color: Theme.of(context).colorScheme.primary,
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: _isSendingComment
+                        ? null
+                        : () => _submitComment(artwork),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF5B4BDB), Color(0xFF7B61FF)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: primary.withValues(alpha: 0.35),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: _isSendingComment
+                          ? const Padding(
+                              padding: EdgeInsets.all(12),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.send_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                     ),
-                    onPressed: () => _submitComment(artwork.id),
                   ),
                 ],
               ),
@@ -528,28 +1170,68 @@ actions: [
     );
   }
 
-  Widget _buildActionButton(
-    BuildContext context,
-    IconData icon,
-    String label, {
-    bool isActive = false,
-    required VoidCallback onPressed,
+  Widget _buildPillAction({
+    required IconData icon,
+    required String label,
+    required Color bgColor,
+    required Color fgColor,
+    required Color borderColor,
+    required VoidCallback onTap,
   }) {
-    final color = isActive
-        ? Theme.of(context).colorScheme.secondary
-        : Theme.of(context).colorScheme.primary;
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(
-          color: isActive ? color : const Color(0xFFE9E3F0),
+    return Expanded(
+      child: Material(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 16, color: fgColor),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: fgColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       ),
-      icon: Icon(icon, size: 16, color: color),
-      label: Text(label, style: const TextStyle(fontSize: 12)),
-      onPressed: onPressed,
+    );
+  }
+
+  Widget _buildPlaceholder(BuildContext context, Artwork artwork) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [artwork.color1, artwork.color2],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          Icons.palette_outlined,
+          size: 48,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
     );
   }
 }
