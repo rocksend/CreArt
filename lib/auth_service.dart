@@ -27,6 +27,85 @@ class CreArtAuthService {
     return email;
   }
 
+  Future<bool> updateProfile({
+    required String fullName,
+    required String username,
+    required String email,
+    required String phoneNumber,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(code: 'no-current-user');
+    }
+
+    final normalizedFullName = fullName.trim();
+    final normalizedUsername = username.trim();
+    final normalizedUsernameLowercase = normalizedUsername.toLowerCase();
+    final normalizedEmail = email.trim().toLowerCase();
+    final normalizedPhoneNumber = phoneNumber.trim();
+
+    if (normalizedFullName.isEmpty) {
+      throw ArgumentError('Nama lengkap wajib diisi.');
+    }
+    if (!RegExp(r'^[a-zA-Z0-9._]{3,20}$').hasMatch(normalizedUsername)) {
+      throw ArgumentError('Nama pengguna tidak valid.');
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizedEmail)) {
+      throw ArgumentError('Alamat email tidak valid.');
+    }
+
+    final userRef = _users.doc(user.uid);
+    final profileSnapshot = await userRef.get();
+    final profile = profileSnapshot.data() ?? {};
+    final oldUsername =
+        (profile['usernameLowercase'] as String?) ??
+        (profile['username'] as String?)?.toLowerCase() ??
+        '';
+
+    if (oldUsername != normalizedUsernameLowercase) {
+      final usernameRef = _usernames.doc(normalizedUsernameLowercase);
+      final usernameSnapshot = await usernameRef.get();
+      final ownerUid = usernameSnapshot.data()?['uid'];
+      if (usernameSnapshot.exists && ownerUid != user.uid) {
+        throw FirebaseAuthException(code: 'username-already-in-use');
+      }
+    }
+
+    bool emailVerificationPending = false;
+    if (normalizedEmail != (user.email ?? '').toLowerCase()) {
+      await user.verifyBeforeUpdateEmail(normalizedEmail);
+      emailVerificationPending = true;
+    }
+
+    await user.updateDisplayName(normalizedFullName);
+
+    await _firestore.runTransaction((transaction) async {
+      final usernameRef = _usernames.doc(normalizedUsernameLowercase);
+
+      if (oldUsername.isNotEmpty &&
+          oldUsername != normalizedUsernameLowercase) {
+        transaction.delete(_usernames.doc(oldUsername));
+      }
+
+      transaction.set(usernameRef, {'uid': user.uid, 'email': normalizedEmail});
+
+      transaction.set(userRef, {
+        'displayName': normalizedFullName,
+        'username': normalizedUsername,
+        'usernameLowercase': normalizedUsernameLowercase,
+        'phoneNumber': normalizedPhoneNumber,
+        'email': emailVerificationPending
+            ? (user.email ?? '')
+            : normalizedEmail,
+        'pendingEmail': emailVerificationPending
+            ? normalizedEmail
+            : FieldValue.delete(),
+      }, SetOptions(merge: true));
+    });
+
+    return emailVerificationPending;
+  }
+
   Future<void> signIn({
     required String identifier,
     required String password,

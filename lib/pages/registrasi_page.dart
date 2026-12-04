@@ -12,18 +12,20 @@ class RegistrasiPage extends StatefulWidget {
 
 class _RegistrasiPageState extends State<RegistrasiPage> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  final _fullNameController = TextEditingController();
   final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+
   bool _isPasswordVisible = false;
+  bool _isConfirmVisible = false;
   bool _isSubmitting = false;
   String? _errorMessage;
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _fullNameController.dispose();
     _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -33,6 +35,7 @@ class _RegistrasiPageState extends State<RegistrasiPage> {
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) return;
+
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
@@ -40,236 +43,389 @@ class _RegistrasiPageState extends State<RegistrasiPage> {
 
     try {
       await CreArtAuthService.instance.register(
-        fullName: _nameController.text,
+        fullName: _fullNameController.text,
         username: _usernameController.text,
         email: _emailController.text,
         password: _passwordController.text,
       );
-      await CreArtAuthService.instance.signOut();
       if (!mounted) return;
-
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(
-            Icons.check_circle_outline,
-            color: Color(0xFF7052C8),
-            size: 40,
-          ),
-          title: const Text('Registrasi berhasil'),
-          content: const Text(
-            'Akunmu sudah dibuat. Kembali ke halaman Sign In untuk masuk '
-            'menggunakan email atau nama pengguna dan kata sandi.',
-            textAlign: TextAlign.center,
-          ),
-          actions: [
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Kembali ke Sign In'),
-              ),
-            ),
-          ],
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Akun berhasil dibuat! Silakan masuk dengan akunmu.'),
         ),
       );
-      if (mounted) Navigator.of(context).pop();
+      Navigator.pop(context);
     } on FirebaseAuthException catch (error) {
-      if (mounted) setState(() => _errorMessage = authErrorMessage(error));
+      if (mounted) {
+        setState(() => _errorMessage = authErrorMessage(error));
+      }
     } on FirebaseException catch (error) {
-      if (mounted) setState(() => _errorMessage = authErrorMessage(error));
+      if (mounted) {
+        setState(() => _errorMessage = authErrorMessage(error));
+      }
     } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Kembali',
-          onPressed: _isSubmitting ? null : () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: const Text(
-          'CreArt',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+      backgroundColor: const Color(0xFFF8F7FC),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    height: 112,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFE9DDFB), Color(0xFFF3C7A7)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+                  // Header Brand + Pill Komunitas
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF5B4BDB), Color(0xFF9B6BFF)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(
+                          Icons.palette_outlined,
+                          color: Colors.white,
+                          size: 21,
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.auto_awesome_outlined,
-                        size: 44,
-                        color: Color(0xFF7052C8),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'CreArt',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1E1B3A),
+                        ),
                       ),
-                    ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF1EEFC),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          'Komunitas Kreator #1',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 24),
-                  Text(
+
+                  const Text(
+                    'Ekspresikan Bakatmu',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF5B4BDB),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
                     'Mulai berkarya.',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: const Color(0xFF29243A),
+                    style: TextStyle(
+                      fontSize: 30,
                       fontWeight: FontWeight.w800,
+                      color: Color(0xFF1E1B3A),
+                      letterSpacing: -0.5,
+                      height: 1.15,
                     ),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Buat akun untuk berbagi karya dan menyimpan inspirasi.',
-                    style: TextStyle(color: Color(0xFF827D88), height: 1.5),
+                    'Buat akun untuk berbagi karya, terhubung dengan kreator lain, dan menyimpan inspirasi.',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: Color(0xFF7B768C),
+                      height: 1.5,
+                    ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
+
+                  // Form Card
                   Container(
-                    padding: const EdgeInsets.all(22),
+                    padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0xFFEDE8F2)),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xFFEDE9F8)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x145B4BDB),
+                          blurRadius: 32,
+                          offset: Offset(0, 14),
+                        ),
+                      ],
                     ),
                     child: Form(
                       key: _formKey,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
-                            'Buat akun baru',
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF29243A),
-                            ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Buat akun baru',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF1E1B3A),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEAF9F0),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Text(
+                                  'Gratis',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF1F8F55),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 20),
+
+                          _buildLabel('Nama Lengkap'),
+                          const SizedBox(height: 7),
                           TextFormField(
-                            controller: _nameController,
-                            textCapitalization: TextCapitalization.words,
+                            controller: _fullNameController,
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
-                              labelText: 'Nama lengkap',
-                              prefixIcon: Icon(Icons.badge_outlined),
+                              hintText: 'misal: Ardian Sastra',
+                              prefixIcon: Icon(
+                                Icons.badge_outlined,
+                                size: 20,
+                                color: Color(0xFF8C86A0),
+                              ),
                             ),
                             validator: (value) =>
                                 value == null || value.trim().isEmpty
-                                ? 'Masukkan nama lengkap.'
-                                : null,
+                                    ? 'Masukkan nama lengkap.'
+                                    : null,
                           ),
                           const SizedBox(height: 14),
+
+                          _buildLabel('Nama Pengguna'),
+                          const SizedBox(height: 7),
                           TextFormField(
                             controller: _usernameController,
                             textInputAction: TextInputAction.next,
-                            autocorrect: false,
                             decoration: const InputDecoration(
-                              labelText: 'Nama pengguna',
-                              hintText: 'contoh: senimuda',
-                              prefixIcon: Icon(Icons.alternate_email),
+                              hintText: 'namaunikmu',
+                              prefixIcon: Icon(
+                                Icons.alternate_email_rounded,
+                                size: 20,
+                                color: Color(0xFF8C86A0),
+                              ),
                             ),
                             validator: (value) {
-                              final username = value?.trim() ?? '';
+                              final v = value?.trim() ?? '';
+                              if (v.isEmpty) return 'Masukkan nama pengguna.';
                               if (!RegExp(r'^[a-zA-Z0-9._]{3,20}$')
-                                  .hasMatch(username)) {
-                                return 'Gunakan 3–20 huruf, angka, titik, atau garis bawah.';
+                                  .hasMatch(v)) {
+                                return 'Gunakan 3-20 karakter (huruf, angka, titik, _).';
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
+
+                          _buildLabel('Email'),
+                          const SizedBox(height: 7),
                           TextFormField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
-                            autocorrect: false,
                             decoration: const InputDecoration(
-                              labelText: 'Email',
                               hintText: 'nama@email.com',
-                              prefixIcon: Icon(Icons.mail_outline),
+                              prefixIcon: Icon(
+                                Icons.mail_outline_rounded,
+                                size: 20,
+                                color: Color(0xFF8C86A0),
+                              ),
                             ),
                             validator: (value) {
-                              final email = value?.trim() ?? '';
-                              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-                                  .hasMatch(email)) {
-                                return 'Masukkan alamat email yang valid.';
+                              final v = value?.trim() ?? '';
+                              if (v.isEmpty || !v.contains('@')) {
+                                return 'Masukkan email yang valid.';
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 14),
+
+                          _buildLabel('Kata Sandi'),
+                          const SizedBox(height: 7),
                           TextFormField(
                             controller: _passwordController,
                             obscureText: !_isPasswordVisible,
                             textInputAction: TextInputAction.next,
                             decoration: InputDecoration(
-                              labelText: 'Kata sandi',
-                              prefixIcon: const Icon(Icons.lock_outline),
-                              suffixIcon: _visibilityButton(),
-                            ),
-                            validator: (value) => (value?.length ?? 0) < 6
-                                ? 'Kata sandi minimal 6 karakter.'
-                                : null,
-                          ),
-                          const SizedBox(height: 14),
-                          TextFormField(
-                            controller: _confirmPasswordController,
-                            obscureText: !_isPasswordVisible,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _register(),
-                            decoration: InputDecoration(
-                              labelText: 'Konfirmasi kata sandi',
-                              prefixIcon: const Icon(Icons.lock_reset_outlined),
-                              suffixIcon: _visibilityButton(),
-                            ),
-                            validator: (value) =>
-                                value != _passwordController.text
-                                ? 'Konfirmasi kata sandi belum sama.'
-                                : null,
-                          ),
-                          if (_errorMessage != null) ...[
-                            const SizedBox(height: 14),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF1EE),
-                                borderRadius: BorderRadius.circular(12),
+                              hintText: 'Minimal 6 karakter',
+                              prefixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                                size: 20,
+                                color: Color(0xFF8C86A0),
                               ),
-                              child: Text(
-                                _errorMessage!,
-                                style: const TextStyle(
-                                  color: Color(0xFF8F302A),
-                                  fontSize: 13,
+                              suffixIcon: IconButton(
+                                onPressed: () => setState(
+                                  () =>
+                                      _isPasswordVisible = !_isPasswordVisible,
+                                ),
+                                icon: Icon(
+                                  _isPasswordVisible
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 20,
+                                  color: const Color(0xFF8C86A0),
                                 ),
                               ),
                             ),
-                          ],
+                            validator: (value) {
+                              if (value == null || value.length < 6) {
+                                return 'Kata sandi minimal 6 karakter.';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+
+                          _buildLabel('Konfirmasi Kata Sandi'),
+                          const SizedBox(height: 7),
+                          TextFormField(
+                            controller: _confirmPasswordController,
+                            obscureText: !_isConfirmVisible,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _register(),
+                            decoration: InputDecoration(
+                              hintText: 'Ulangi kata sandi',
+                              prefixIcon: const Icon(
+                                Icons.lock_reset_rounded,
+                                size: 20,
+                                color: Color(0xFF8C86A0),
+                              ),
+                              suffixIcon: IconButton(
+                                onPressed: () => setState(
+                                  () => _isConfirmVisible = !_isConfirmVisible,
+                                ),
+                                icon: Icon(
+                                  _isConfirmVisible
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 20,
+                                  color: const Color(0xFF8C86A0),
+                                ),
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value != _passwordController.text) {
+                                return 'Konfirmasi kata sandi tidak cocok.';
+                              }
+                              return null;
+                            },
+                          ),
                           const SizedBox(height: 20),
-                          SizedBox(
+
+                          if (_errorMessage != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF1F0),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFFAC8C3),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline,
+                                    color: Color(0xFFD14338),
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _errorMessage!,
+                                      style: const TextStyle(
+                                        color: Color(0xFF9E2B25),
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+
+                          Container(
                             height: 52,
-                            child: FilledButton(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF5B4BDB), Color(0xFF7B61FF)],
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x3D5B4BDB),
+                                  blurRadius: 16,
+                                  offset: Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: ElevatedButton(
                               onPressed: _isSubmitting ? null : _register,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
                               child: _isSubmitting
                                   ? const SizedBox(
                                       width: 20,
                                       height: 20,
                                       child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                                        strokeWidth: 2.2,
                                         color: Colors.white,
                                       ),
                                     )
@@ -277,18 +433,23 @@ class _RegistrasiPageState extends State<RegistrasiPage> {
                                       'Buat akun',
                                       style: TextStyle(
                                         fontSize: 16,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
                                       ),
                                     ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 18),
+
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               const Text(
                                 'Sudah punya akun? ',
-                                style: TextStyle(color: Color(0xFF827D88)),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF7B768C),
+                                ),
                               ),
                               TextButton(
                                 onPressed: _isSubmitting
@@ -299,11 +460,15 @@ class _RegistrasiPageState extends State<RegistrasiPage> {
                                   minimumSize: Size.zero,
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
-                                  textStyle: const TextStyle(
-                                    fontWeight: FontWeight.bold,
+                                  foregroundColor: primary,
+                                ),
+                                child: const Text(
+                                  'Masuk',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                child: const Text('Masuk'),
                               ),
                             ],
                           ),
@@ -320,16 +485,13 @@ class _RegistrasiPageState extends State<RegistrasiPage> {
     );
   }
 
-  IconButton _visibilityButton() {
-    return IconButton(
-      tooltip: _isPasswordVisible
-          ? 'Sembunyikan kata sandi'
-          : 'Tampilkan kata sandi',
-      onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
-      icon: Icon(
-        _isPasswordVisible
-            ? Icons.visibility_outlined
-            : Icons.visibility_off_outlined,
+  Widget _buildLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Color(0xFF2D2847),
       ),
     );
   }

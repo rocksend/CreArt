@@ -2,9 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../auth_service.dart';
+import 'beranda_admin_page.dart';
 import 'main_navigation.dart';
 import 'registrasi_page.dart';
-import 'beranda_admin_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -43,22 +43,18 @@ class _LoginPageState extends State<LoginPage> {
       );
 
       final user = FirebaseAuth.instance.currentUser;
-
       if (user == null) {
         throw FirebaseAuthException(code: 'user-not-found');
       }
 
-      final isAdmin =
-          await CreArtAuthService.instance.isAdmin(user.uid);
-
+      final isAdmin = await CreArtAuthService.instance.isAdmin(user.uid);
       if (!mounted) return;
 
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => isAdmin
-              ? const BerandaAdminPage()
-              : const MainNavigation(),
+          builder: (_) =>
+              isAdmin ? const BerandaAdminPage() : const MainNavigation(),
         ),
       );
     } on FirebaseAuthException catch (error) {
@@ -81,13 +77,17 @@ class _LoginPageState extends State<LoginPage> {
     final identifier = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Atur ulang kata sandi'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          'Atur ulang kata sandi',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         content: TextField(
           controller: controller,
           keyboardType: TextInputType.emailAddress,
           decoration: const InputDecoration(
             labelText: 'Email atau nama pengguna',
-            hintText: 'nama@email.com',
+            hintText: 'nama@kreator.id',
           ),
         ),
         actions: [
@@ -126,30 +126,39 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final primary = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F7FC),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _BrandHeader(),
-                  const SizedBox(height: 32),
-                  Text(
+                  const SizedBox(height: 28),
+                  const Text(
                     'Karya bertemu cerita.',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: const Color(0xFF29243A),
+                    style: TextStyle(
+                      fontSize: 30,
                       fontWeight: FontWeight.w800,
+                      color: Color(0xFF1E1B3A),
+                      letterSpacing: -0.5,
+                      height: 1.15,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   const Text(
-                    'Masuk dan temukan inspirasi baru di CreArt.',
-                    style: TextStyle(color: Color(0xFF827D88), height: 1.5),
+                    'Masuk dan temukan inspirasi baru dari komunitas kreator di CreArt.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF7B768C),
+                      height: 1.55,
+                    ),
                   ),
                   const SizedBox(height: 28),
                   Container(
@@ -157,12 +166,12 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFEDE8F2)),
+                      border: Border.all(color: const Color(0xFFEDE9F8)),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x127052C8),
-                          blurRadius: 28,
-                          offset: Offset(0, 12),
+                          color: Color(0x145B4BDB),
+                          blurRadius: 32,
+                          offset: Offset(0, 14),
                         ),
                       ],
                     ),
@@ -175,34 +184,90 @@ class _LoginPageState extends State<LoginPage> {
                             'Masuk ke akunmu',
                             style: TextStyle(
                               fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF29243A),
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF1E1B3A),
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Selamat datang kembali, seniman! ✨',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF7B768C),
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          const Text(
+                            'Email atau Username',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF2D2847),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           TextFormField(
                             controller: _identifierController,
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
                             decoration: const InputDecoration(
-                              labelText: 'Email atau nama pengguna',
-                              hintText: 'nama@email.com atau username',
-                              prefixIcon: Icon(Icons.person_outline),
+                              hintText: 'nama@kreator.id atau @handle',
+                              prefixIcon: Icon(
+                                Icons.person_outline_rounded,
+                                size: 20,
+                                color: Color(0xFF8C86A0),
+                              ),
                             ),
                             validator: (value) =>
                                 value == null || value.trim().isEmpty
-                                ? 'Masukkan email atau nama pengguna.'
-                                : null,
+                                    ? 'Masukkan email atau nama pengguna.'
+                                    : null,
                           ),
                           const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Kata Sandi',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF2D2847),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed:
+                                    _isSubmitting ? null : _resetPassword,
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  foregroundColor: primary,
+                                ),
+                                child: const Text(
+                                  'Lupa kata sandi?',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
                           TextFormField(
                             controller: _passwordController,
                             obscureText: !_isPasswordVisible,
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _signIn(),
                             decoration: InputDecoration(
-                              labelText: 'Kata sandi',
-                              prefixIcon: const Icon(Icons.lock_outline),
+                              hintText: '••••••••',
+                              prefixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                                size: 20,
+                                color: Color(0xFF8C86A0),
+                              ),
                               suffixIcon: IconButton(
                                 tooltip: _isPasswordVisible
                                     ? 'Sembunyikan kata sandi'
@@ -215,6 +280,8 @@ class _LoginPageState extends State<LoginPage> {
                                   _isPasswordVisible
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
+                                  size: 20,
+                                  color: const Color(0xFF8C86A0),
                                 ),
                               ),
                             ),
@@ -222,27 +289,43 @@ class _LoginPageState extends State<LoginPage> {
                                 ? 'Masukkan kata sandi.'
                                 : null,
                           ),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: _isSubmitting ? null : _resetPassword,
-                              child: const Text('Lupa kata sandi?'),
-                            ),
-                          ),
+                          const SizedBox(height: 20),
                           if (_errorMessage != null) ...[
                             _InlineError(message: _errorMessage!),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                           ],
-                          SizedBox(
+                          Container(
                             height: 52,
-                            child: FilledButton(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF5B4BDB), Color(0xFF7B61FF)],
+                                begin: Alignment.centerLeft,
+                                end: Alignment.centerRight,
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x3D5B4BDB),
+                                  blurRadius: 16,
+                                  offset: Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: ElevatedButton(
                               onPressed: _isSubmitting ? null : _signIn,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
                               child: _isSubmitting
                                   ? const SizedBox(
                                       width: 20,
                                       height: 20,
                                       child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                                        strokeWidth: 2.2,
                                         color: Colors.white,
                                       ),
                                     )
@@ -250,7 +333,8 @@ class _LoginPageState extends State<LoginPage> {
                                       'Masuk',
                                       style: TextStyle(
                                         fontSize: 16,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
                                       ),
                                     ),
                             ),
@@ -261,29 +345,35 @@ class _LoginPageState extends State<LoginPage> {
                             children: [
                               const Text(
                                 'Belum punya akun? ',
-                                style: TextStyle(color: Color(0xFF827D88)),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF7B768C),
+                                ),
                               ),
                               TextButton(
                                 onPressed: _isSubmitting
                                     ? null
                                     : () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute<void>(
-                                          builder: (_) =>
-                                              const RegistrasiPage(),
+                                          context,
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                const RegistrasiPage(),
+                                          ),
                                         ),
-                                      ),
                                 style: TextButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   minimumSize: Size.zero,
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
-                                  foregroundColor: colors.primary,
-                                  textStyle: const TextStyle(
-                                    fontWeight: FontWeight.bold,
+                                  foregroundColor: primary,
+                                ),
+                                child: const Text(
+                                  'Daftar sekarang',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                child: const Text('Daftar sekarang'),
                               ),
                             ],
                           ),
@@ -291,11 +381,15 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 24),
                   const Text(
-                    'Ruang untuk berbagi imajinasi dan menemukan inspirasi.',
+                    'Ruang untuk berbagi imajinasi dan menemukan inspirasi bersama kreator Indonesia.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Color(0xFF96919C)),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF9691A8),
+                      height: 1.5,
+                    ),
                   ),
                 ],
               ),
@@ -319,22 +413,49 @@ class _BrandHeader extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFE9DDFB), Color(0xFFF3C7A7)],
+              colors: [Color(0xFF5B4BDB), Color(0xFF9B6BFF)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(14),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x2E5B4BDB),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
-          child: const Icon(Icons.palette_outlined, color: Color(0xFF7052C8)),
+          child: const Icon(
+            Icons.palette_outlined,
+            color: Colors.white,
+            size: 22,
+          ),
         ),
         const SizedBox(width: 12),
-        const Text(
-          'CreArt',
-          style: TextStyle(
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF29243A),
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'CreArt',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1E1B3A),
+                height: 1.1,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'KOMUNITAS KREATIF',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -351,17 +472,18 @@ class _InlineError extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1EE),
+        color: const Color(0xFFFFF1F0),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFAC8C3)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline, color: Color(0xFFB64036), size: 20),
+          const Icon(Icons.error_outline, color: Color(0xFFD14338), size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(color: Color(0xFF8F302A), fontSize: 13),
+              style: const TextStyle(color: Color(0xFF9E2B25), fontSize: 13),
             ),
           ),
         ],
