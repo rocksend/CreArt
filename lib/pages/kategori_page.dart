@@ -175,7 +175,7 @@ class _KategoriPageState extends State<KategoriPage> {
                   ),
                   const SizedBox(height: 18),
 
-                  // Search Bar + Filter
+                  // Search Bar
                   Row(
                     children: [
                       Expanded(
@@ -223,21 +223,6 @@ class _KategoriPageState extends State<KategoriPage> {
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFEDE9F8)),
-                        ),
-                        child: Icon(
-                          Icons.tune_rounded,
-                          color: primary,
-                          size: 20,
                         ),
                       ),
                     ],

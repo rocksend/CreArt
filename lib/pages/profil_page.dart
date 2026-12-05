@@ -152,6 +152,7 @@ class _ProfilPageState extends State<ProfilPage> {
           appBar: AppBar(
             backgroundColor: Colors.white,
             centerTitle: true,
+            automaticallyImplyLeading: false,
             title: const Text(
               'CreArt',
               style: TextStyle(
@@ -191,19 +192,6 @@ class _ProfilPageState extends State<ProfilPage> {
                       ),
                     ),
                 ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 14),
-                child: CircleAvatar(
-                  radius: 15,
-                  backgroundColor: const Color(0xFFE9E3FA),
-                  backgroundImage: store.profilePhotoUrl != null
-                      ? NetworkImage(store.profilePhotoUrl!)
-                      : null,
-                  child: store.profilePhotoUrl == null
-                      ? Icon(Icons.person_rounded, size: 18, color: primary)
-                      : null,
-                ),
               ),
             ],
           ),

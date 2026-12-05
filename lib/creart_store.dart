@@ -16,6 +16,7 @@ class Artwork {
   final String category;
   final String description;
   final String? imageUrl;
+  final List<String> imageUrls;
   final Color color1;
   final Color color2;
   final DateTime createdAt;
@@ -35,7 +36,8 @@ class Artwork {
     required this.creator,
     required this.category,
     required this.description,
-    this.imageUrl,
+    String? imageUrl,
+    List<String> imageUrls = const [],
     this.color1 = const Color(0xFFE9DDFB),
     this.color2 = const Color(0xFFF3C7A7),
     this.likes = 0,
@@ -48,6 +50,12 @@ class Artwork {
   }) : creatorUid = creatorUid ?? (ownerUid.isNotEmpty ? ownerUid : null),
        savedBy = List<String>.from(savedBy),
        likedBy = List<String>.from(likedBy),
+       imageUrls = List<String>.unmodifiable(
+         imageUrls.isNotEmpty
+             ? imageUrls
+             : (imageUrl == null || imageUrl.isEmpty ? [] : [imageUrl]),
+       ),
+       imageUrl = imageUrls.isNotEmpty ? imageUrls.first : imageUrl,
        createdAt = createdAt ?? DateTime.now();
 
   Map<String, dynamic> toMap() {
@@ -59,6 +67,7 @@ class Artwork {
       'category': category,
       'description': description,
       'imageUrl': imageUrl,
+      'imageUrls': imageUrls,
       'color1': color1.toARGB32(),
       'color2': color2.toARGB32(),
       'likes': likes,
@@ -76,6 +85,18 @@ class Artwork {
   }) {
     final ts = data['createdAt'];
     final rawImageUrl = data['imageUrl'];
+    final rawImageUrls = data['imageUrls'];
+    final imageUrls = rawImageUrls is List
+        ? rawImageUrls
+              .whereType<String>()
+              .where((url) => url.isNotEmpty)
+              .toList()
+        : <String>[];
+    if (imageUrls.isEmpty &&
+        rawImageUrl is String &&
+        rawImageUrl.isNotEmpty) {
+      imageUrls.add(rawImageUrl);
+    }
     final rawSavedBy = data['savedBy'];
     final savedBy = rawSavedBy is List
         ? rawSavedBy.whereType<String>().toList()
@@ -99,9 +120,8 @@ class Artwork {
       creator: data['creator'] ?? '',
       category: data['category'] ?? 'Lainnya',
       description: data['description'] ?? '',
-      imageUrl: (rawImageUrl is String && rawImageUrl.isNotEmpty)
-          ? rawImageUrl
-          : null,
+      imageUrl: imageUrls.isEmpty ? null : imageUrls.first,
+      imageUrls: imageUrls,
       color1: Color(data['color1'] ?? 0xFFE9DDFB),
       color2: Color(data['color2'] ?? 0xFFF3C7A7),
       likes: data['likes'] ?? 0,
@@ -505,8 +525,8 @@ class CreArtStore extends ChangeNotifier {
     required String title,
     required String description,
     required String category,
-    Uint8List? imageBytes,
-    String? imageName,
+    List<Uint8List> imageBytes = const [],
+    List<String> imageNames = const [],
   }) async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
@@ -517,13 +537,10 @@ class CreArtStore extends ChangeNotifier {
       throw Exception(postingRestrictionMessage);
     }
 
-    String? uploadedImageUrl;
-    if (imageBytes != null) {
-      uploadedImageUrl = await _uploadToCloudinary(
-        imageBytes,
-        fileName: imageName ?? 'artwork.jpg',
-      );
-    }
+    final uploadedImageUrls = await _uploadArtworkImages(
+      imageBytes,
+      imageNames,
+    );
 
     final newArt = Artwork(
       id: '',
@@ -535,11 +552,146 @@ class CreArtStore extends ChangeNotifier {
           : (currentUser.displayName ?? 'Kreator'),
       category: category,
       description: description,
-      imageUrl: uploadedImageUrl,
+      imageUrls: uploadedImageUrls,
       status: 'aktif',
     );
 
     await _artworksRef.add(newArt.toMap());
+  }
+
+  Future<void> updateArtwork({
+    required String id,
+    required String title,
+    required String description,
+    required String category,
+    required List<String> retainedImageUrls,
+    List<Uint8List> imageBytes = const [],
+    List<String> imageNames = const [],
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Kamu harus login untuk mengedit postingan.');
+    }
+
+    final artworkRef = _artworksRef.doc(id);
+    final currentSnapshot = await artworkRef.get();
+    final currentData = currentSnapshot.data();
+    if (!currentSnapshot.exists || currentData == null) {
+      throw StateError('Postingan tidak ditemukan.');
+    }
+    _ensureArtworkOwner(currentData, user.uid);
+    _ensureRetainedArtworkImages(currentData, retainedImageUrls);
+    if (currentData['status'] == 'terhapus') {
+      throw StateError('Postingan ini sudah dihapus.');
+    }
+
+    final uploadedImageUrls = await _uploadArtworkImages(
+      imageBytes,
+      imageNames,
+    );
+
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(artworkRef);
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null) {
+        throw StateError('Postingan tidak ditemukan.');
+      }
+      _ensureArtworkOwner(data, user.uid);
+      _ensureRetainedArtworkImages(data, retainedImageUrls);
+      if (data['status'] == 'terhapus') {
+        throw StateError('Postingan ini sudah dihapus.');
+      }
+
+      final imageUrls = [...retainedImageUrls, ...uploadedImageUrls];
+      transaction.update(artworkRef, {
+        'title': title,
+        'description': description,
+        'category': category,
+        'imageUrls': imageUrls,
+        'imageUrl': imageUrls.isEmpty ? null : imageUrls.first,
+      });
+    });
+  }
+
+  Future<List<String>> _uploadArtworkImages(
+    List<Uint8List> imageBytes,
+    List<String> imageNames,
+  ) async {
+    if (imageBytes.length != imageNames.length) {
+      throw ArgumentError('Jumlah nama file dan gambar tidak sesuai.');
+    }
+
+    final imageUrls = <String>[];
+    for (var index = 0; index < imageBytes.length; index++) {
+      imageUrls.add(
+        await _uploadToCloudinary(
+          imageBytes[index],
+          fileName: imageNames[index].isEmpty
+              ? 'artwork_${index + 1}.jpg'
+              : imageNames[index],
+        ),
+      );
+    }
+    return imageUrls;
+  }
+
+  void _ensureRetainedArtworkImages(
+    Map<String, dynamic> data,
+    List<String> retainedImageUrls,
+  ) {
+    final existingImageUrls = _imageUrlsFromData(data).toSet();
+    if (retainedImageUrls.any((url) => !existingImageUrls.contains(url))) {
+      throw StateError('Gambar postingan tidak valid.');
+    }
+  }
+
+  List<String> _imageUrlsFromData(Map<String, dynamic> data) {
+    final rawImageUrls = data['imageUrls'];
+    final imageUrls = rawImageUrls is List
+        ? rawImageUrls
+              .whereType<String>()
+              .where((url) => url.isNotEmpty)
+              .toList()
+        : <String>[];
+    final legacyImageUrl = data['imageUrl'];
+    if (imageUrls.isEmpty &&
+        legacyImageUrl is String &&
+        legacyImageUrl.isNotEmpty) {
+      imageUrls.add(legacyImageUrl);
+    }
+    return imageUrls;
+  }
+
+  Future<void> deleteOwnedArtwork(String id) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Kamu harus login untuk menghapus postingan.');
+    }
+
+    final artworkRef = _artworksRef.doc(id);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(artworkRef);
+      final data = snapshot.data();
+      if (!snapshot.exists || data == null) {
+        throw StateError('Postingan tidak ditemukan.');
+      }
+      _ensureArtworkOwner(data, user.uid);
+
+      transaction.delete(artworkRef);
+    });
+
+    artworks.removeWhere((artwork) => artwork.id == id);
+    notifyListeners();
+  }
+
+  void _ensureArtworkOwner(Map<String, dynamic> data, String userId) {
+    final ownerUid =
+        (data['ownerUid'] as String?) ?? (data['creatorUid'] as String?) ?? '';
+    if (ownerUid.isEmpty || ownerUid != userId) {
+      throw StateError(
+        'Kamu tidak memiliki izin untuk mengubah postingan ini.',
+      );
+    }
   }
 
   Future<void> toggleLike(Artwork artwork) async {
@@ -854,6 +1006,7 @@ class CreArtStore extends ChangeNotifier {
       category: artwork.category,
       description: artwork.description,
       imageUrl: artwork.imageUrl,
+      imageUrls: artwork.imageUrls,
       color1: artwork.color1,
       color2: artwork.color2,
       likes: artwork.likes,

@@ -5,7 +5,9 @@ import 'detail_postingan_page.dart';
 import 'notifikasi_page.dart';
 
 class BerandaPage extends StatefulWidget {
-  const BerandaPage({super.key});
+  final VoidCallback onProfileTap;
+
+  const BerandaPage({super.key, required this.onProfileTap});
 
   @override
   State<BerandaPage> createState() => _BerandaPageState();
@@ -169,15 +171,19 @@ class _BerandaPageState extends State<BerandaPage> {
                         ],
                       ),
                       const SizedBox(width: 4),
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: const Color(0xFFE9E3FA),
-                        backgroundImage: _store.profilePhotoUrl != null
-                            ? NetworkImage(_store.profilePhotoUrl!)
-                            : null,
-                        child: _store.profilePhotoUrl == null
-                            ? Icon(Icons.person_rounded, color: primary)
-                            : null,
+                      InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: widget.onProfileTap,
+                        child: CircleAvatar(
+                          radius: 20,
+                          backgroundColor: const Color(0xFFE9E3FA),
+                          backgroundImage: _store.profilePhotoUrl != null
+                              ? NetworkImage(_store.profilePhotoUrl!)
+                              : null,
+                          child: _store.profilePhotoUrl == null
+                              ? Icon(Icons.person_rounded, color: primary)
+                              : null,
+                        ),
                       ),
                     ],
                   ),
@@ -220,29 +226,14 @@ class _BerandaPageState extends State<BerandaPage> {
                           Icons.search_rounded,
                           color: Color(0xFF7B768C),
                         ),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
+                        suffixIcon: _searchQuery.isEmpty
+                            ? null
+                            : IconButton(
                                 icon: const Icon(Icons.close_rounded, size: 18),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() => _searchQuery = '');
                                 },
-                              )
-                            : Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF1EEFC),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    Icons.tune_rounded,
-                                    size: 18,
-                                    color: primary,
-                                  ),
-                                ),
                               ),
                         filled: true,
                         fillColor: Colors.transparent,
