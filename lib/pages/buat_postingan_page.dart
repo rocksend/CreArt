@@ -6,7 +6,9 @@ import 'package:image_picker/image_picker.dart';
 import '../creart_store.dart';
 
 class BuatPostinganPage extends StatefulWidget {
-  const BuatPostinganPage({super.key});
+  final Artwork? artwork;
+
+  const BuatPostinganPage({super.key, this.artwork});
 
   @override
   State<BuatPostinganPage> createState() => _BuatPostinganPageState();
@@ -18,7 +20,7 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
   final _descriptionController = TextEditingController();
   final _imagePicker = ImagePicker();
 
-  final List<String> _categories = const [
+  final List<String> _categories = [
     'Ilustrasi',
     'Fotografi',
     'Desain',
@@ -27,9 +29,33 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
   ];
 
   String? _selectedCategory;
-  Uint8List? _selectedImageBytes;
-  String? _selectedImageName;
+  final List<_SelectedArtworkImage> _selectedImages = [];
+  final List<String> _existingImageUrls = [];
   bool _isPublishing = false;
+
+  bool get _isEditing => widget.artwork != null;
+
+  List<String> get _initialImageUrls {
+    final artwork = widget.artwork;
+    if (artwork == null) return [];
+    if (artwork.imageUrls.isNotEmpty) return artwork.imageUrls;
+    return artwork.imageUrl == null ? [] : [artwork.imageUrl!];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final artwork = widget.artwork;
+    if (artwork != null) {
+      _titleController.text = artwork.title;
+      _descriptionController.text = artwork.description;
+      _selectedCategory = artwork.category;
+      _existingImageUrls.addAll(_initialImageUrls);
+      if (!_categories.contains(artwork.category)) {
+        _categories.add(artwork.category);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -38,29 +64,248 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
     super.dispose();
   }
 
-  Future<void> _pickImage(ImageSource source) async {
+  Future<void> _pickImages(ImageSource source) async {
     try {
-      final picked = await _imagePicker.pickImage(
-        source: source,
-        imageQuality: 85,
+      final List<XFile> pickedFiles;
+      if (source == ImageSource.gallery) {
+        pickedFiles = await _imagePicker.pickMultiImage(imageQuality: 85);
+      } else {
+        final pickedFile = await _imagePicker.pickImage(
+          source: source,
+          imageQuality: 85,
+        );
+        pickedFiles = pickedFile == null ? [] : [pickedFile];
+      }
+
+      final images = await Future.wait(
+        pickedFiles.map(
+          (file) async => _SelectedArtworkImage(
+            bytes: await file.readAsBytes(),
+            name: file.name,
+          ),
+        ),
       );
-      if (picked != null && mounted) {
-        final bytes = await picked.readAsBytes();
-        setState(() {
-          _selectedImageBytes = bytes;
-          _selectedImageName = picked.name;
-        });
+      if (images.isNotEmpty && mounted) {
+        setState(() => _selectedImages.addAll(images));
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memilih gambar: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memilih gambar: $e')));
     }
   }
 
-  Future<void> _publishArtwork() async {
-    if (CreArtStore.instance.isPostingRestricted) {
+  void _removeImage(int index) {
+    setState(() {
+      if (index < _existingImageUrls.length) {
+        _existingImageUrls.removeAt(index);
+      } else {
+        _selectedImages.removeAt(index - _existingImageUrls.length);
+      }
+    });
+  }
+
+  Widget _buildImageSourcePills({required bool disabled}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _SourcePill(
+          icon: Icons.camera_alt_outlined,
+          label: 'Kamera',
+          onTap: disabled ? () {} : () => _pickImages(ImageSource.camera),
+        ),
+        const SizedBox(width: 8),
+        _SourcePill(
+          icon: Icons.photo_library_outlined,
+          label: 'Galeri',
+          onTap: disabled ? () {} : () => _pickImages(ImageSource.gallery),
+        ),
+        const SizedBox(width: 8),
+        _SourcePill(
+          icon: Icons.cloud_outlined,
+          label: 'Cloud',
+          onTap: disabled ? () {} : () => _pickImages(ImageSource.gallery),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImagePicker({required bool disabled}) {
+    final imageCount = _existingImageUrls.length + _selectedImages.length;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = screenWidth < 380 ? 2 : (screenWidth < 700 ? 3 : 4);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFEDE9F8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (imageCount == 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF6F4FD),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFDCD4F8), width: 1.2),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF5B4BDB), Color(0xFF7B61FF)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x2E5B4BDB),
+                          blurRadius: 14,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.upload_file_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Pilih karya dari perangkat',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1E1B3A),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Pilih satu atau beberapa gambar dari galeri, atau tambahkan lewat kamera.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF7B768C),
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Gambar postingan',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF1E1B3A),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1EEFC),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    '$imageCount gambar',
+                    style: const TextStyle(
+                      color: Color(0xFF5B4BDB),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: imageCount,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
+              itemBuilder: (context, index) {
+                final isExistingImage = index < _existingImageUrls.length;
+                final image = isExistingImage
+                    ? Image.network(
+                        _existingImageUrls[index],
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _imageLoadPlaceholder(),
+                      )
+                    : Image.memory(
+                        _selectedImages[index - _existingImageUrls.length]
+                            .bytes,
+                        fit: BoxFit.cover,
+                      );
+
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      image,
+                      Positioned(
+                        top: 5,
+                        right: 5,
+                        child: Material(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => _removeImage(index),
+                            child: const Padding(
+                              padding: EdgeInsets.all(5),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 17,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+          const SizedBox(height: 16),
+          _buildImageSourcePills(disabled: disabled),
+        ],
+      ),
+    );
+  }
+
+  Widget _imageLoadPlaceholder() {
+    return Container(
+      color: const Color(0xFFF6F4FD),
+      alignment: Alignment.center,
+      child: const Icon(Icons.broken_image_outlined, color: Color(0xFF8C86A0)),
+    );
+  }
+
+  Future<void> _saveArtwork() async {
+    if (!_isEditing && CreArtStore.instance.isPostingRestricted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(CreArtStore.instance.postingRestrictionMessage)),
       );
@@ -78,25 +323,46 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
     setState(() => _isPublishing = true);
 
     try {
-      await CreArtStore.instance.addArtwork(
-        title: _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
-        category: _selectedCategory!,
-        imageBytes: _selectedImageBytes,
-        imageName: _selectedImageName,
-      );
+      final imageBytes = _selectedImages.map((image) => image.bytes).toList();
+      final imageNames = _selectedImages.map((image) => image.name).toList();
+      if (_isEditing) {
+        await CreArtStore.instance.updateArtwork(
+          artwork: widget.artwork!,
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          category: _selectedCategory!,
+          removedImageUrls: _initialImageUrls
+              .where((url) => !_existingImageUrls.contains(url))
+              .toList(),
+          imageBytes: imageBytes,
+          imageNames: imageNames,
+        );
+      } else {
+        await CreArtStore.instance.addArtwork(
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          category: _selectedCategory!,
+          imageBytes: imageBytes,
+          imageNames: imageNames,
+        );
+      }
 
       if (!mounted) return;
       _titleController.clear();
       _descriptionController.clear();
       setState(() {
         _selectedCategory = null;
-        _selectedImageBytes = null;
-        _selectedImageName = null;
+        _selectedImages.clear();
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Karya berhasil dipublikasikan! ✨')),
+        SnackBar(
+          content: Text(
+            _isEditing
+                ? 'Postingan berhasil diperbarui!'
+                : 'Karya berhasil dipublikasikan! ✨',
+          ),
+        ),
       );
 
       if (Navigator.canPop(context)) {
@@ -105,7 +371,11 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mempublikasikan karya: $e')),
+        SnackBar(
+          content: Text(
+            '${_isEditing ? 'Gagal memperbarui postingan' : 'Gagal mempublikasikan karya'}: $e',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _isPublishing = false);
@@ -120,22 +390,23 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
     return AnimatedBuilder(
       animation: store,
       builder: (context, child) {
-        final isRestricted = store.isPostingRestricted;
+        final isRestricted = !_isEditing && store.isPostingRestricted;
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8F7FC),
           appBar: AppBar(
             backgroundColor: Colors.white,
             centerTitle: true,
-            leading: Navigator.canPop(context)
+            automaticallyImplyLeading: _isEditing,
+            leading: _isEditing && Navigator.canPop(context)
                 ? IconButton(
                     icon: const Icon(Icons.chevron_left_rounded, size: 28),
                     onPressed: () => Navigator.pop(context),
                   )
                 : null,
-            title: const Text(
-              'Buat Postingan',
-              style: TextStyle(
+            title: Text(
+              _isEditing ? 'Edit Postingan' : 'Buat Postingan',
+              style: const TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 18,
                 color: Color(0xFF1E1B3A),
@@ -197,153 +468,7 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
                   ],
 
                   // Area Pilih Gambar
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: const Color(0xFFEDE9F8)),
-                    ),
-                    child: _selectedImageBytes != null
-                        ? Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(18),
-                                child: Image.memory(
-                                  _selectedImageBytes!,
-                                  height: 230,
-                                  width: double.infinity,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              Positioned(
-                                right: 10,
-                                top: 10,
-                                child: GestureDetector(
-                                  onTap: () => setState(() {
-                                    _selectedImageBytes = null;
-                                    _selectedImageName = null;
-                                  }),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.65,
-                                      ),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.close_rounded,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          )
-                        : GestureDetector(
-                            onTap: isRestricted
-                                ? null
-                                : () => _pickImage(ImageSource.gallery),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 28,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF6F4FD),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: const Color(0xFFDCD4F8),
-                                  width: 1.2,
-                                ),
-                              ),
-                              child: Column(
-                                children: [
-                                  Container(
-                                    width: 58,
-                                    height: 58,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF5B4BDB),
-                                          Color(0xFF7B61FF),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      borderRadius: BorderRadius.circular(18),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x2E5B4BDB),
-                                          blurRadius: 14,
-                                          offset: Offset(0, 6),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const Icon(
-                                      Icons.upload_file_rounded,
-                                      color: Colors.white,
-                                      size: 28,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  const Text(
-                                    'Pilih karya dari perangkat',
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1E1B3A),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'Ketuk untuk memilih foto atau gambar dari\ngaleri (PNG, JPG, WEBP maks 20MB)',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: Color(0xFF7B768C),
-                                      height: 1.45,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      _SourcePill(
-                                        icon: Icons.camera_alt_outlined,
-                                        label: 'Kamera',
-                                        onTap: isRestricted
-                                            ? () {}
-                                            : () =>
-                                                _pickImage(ImageSource.camera),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _SourcePill(
-                                        icon: Icons.photo_library_outlined,
-                                        label: 'Galeri',
-                                        onTap: isRestricted
-                                            ? () {}
-                                            : () =>
-                                                _pickImage(ImageSource.gallery),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _SourcePill(
-                                        icon: Icons.cloud_outlined,
-                                        label: 'Cloud',
-                                        onTap: isRestricted
-                                            ? () {}
-                                            : () =>
-                                                _pickImage(ImageSource.gallery),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                  ),
+                  _buildImagePicker(disabled: isRestricted),
                   const SizedBox(height: 22),
 
                   // Judul karya
@@ -426,8 +551,7 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
                     decoration: const InputDecoration(
                       counterText: '',
                       fillColor: Colors.white,
-                      hintText:
-                          'Ceritakan ide, inspirasi, proses kreasi, alat atau software yang kamu gunakan...',
+                      hintText: 'Ceritakan ide, inspirasi, proses kreasi, alat atau software yang kamu gunakan...',
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -497,7 +621,7 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
                     child: ElevatedButton.icon(
                       onPressed: (_isPublishing || isRestricted)
                           ? null
-                          : _publishArtwork,
+                          : _saveArtwork,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         disabledBackgroundColor: Colors.transparent,
@@ -518,7 +642,9 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
                           : Icon(
                               isRestricted
                                   ? Icons.lock_outline_rounded
-                                  : Icons.auto_awesome_rounded,
+                                  : (_isEditing
+                                        ? Icons.save_rounded
+                                        : Icons.auto_awesome_rounded),
                               color: Colors.white,
                               size: 19,
                             ),
@@ -526,8 +652,12 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
                         isRestricted
                             ? 'Unggah Karya Dibatasi'
                             : (_isPublishing
-                                  ? 'Mengunggah...'
-                                  : 'Publikasikan karya'),
+                                  ? (_isEditing
+                                        ? 'Menyimpan...'
+                                        : 'Mengunggah...')
+                                  : (_isEditing
+                                        ? 'Simpan perubahan'
+                                        : 'Publikasikan karya')),
                         style: const TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w700,
@@ -564,6 +694,13 @@ class _BuatPostinganPageState extends State<BuatPostinganPage> {
       },
     );
   }
+}
+
+class _SelectedArtworkImage {
+  const _SelectedArtworkImage({required this.bytes, required this.name});
+
+  final Uint8List bytes;
+  final String name;
 }
 
 class _SourcePill extends StatelessWidget {

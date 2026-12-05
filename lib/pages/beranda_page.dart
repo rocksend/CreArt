@@ -5,9 +5,9 @@ import 'detail_postingan_page.dart';
 import 'notifikasi_page.dart';
 
 class BerandaPage extends StatefulWidget {
-  const BerandaPage({super.key, this.onProfileTap});
+  final VoidCallback onOpenProfile;
 
-  final VoidCallback? onProfileTap;
+  const BerandaPage({super.key, required this.onOpenProfile});
 
   @override
   State<BerandaPage> createState() => _BerandaPageState();
@@ -171,8 +171,9 @@ class _BerandaPageState extends State<BerandaPage> {
                         ],
                       ),
                       const SizedBox(width: 4),
-                      GestureDetector(
-                        onTap: widget.onProfileTap,
+                      InkWell(
+                        onTap: widget.onOpenProfile,
+                        customBorder: const CircleBorder(),
                         child: CircleAvatar(
                           radius: 20,
                           backgroundColor: const Color(0xFFE9E3FA),
@@ -225,15 +226,15 @@ class _BerandaPageState extends State<BerandaPage> {
                           Icons.search_rounded,
                           color: Color(0xFF7B768C),
                         ),
-                        suffixIcon: _searchQuery.isNotEmpty
-                            ? IconButton(
+                        suffixIcon: _searchQuery.isEmpty
+                            ? null
+                            : IconButton(
                                 icon: const Icon(Icons.close_rounded, size: 18),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() => _searchQuery = '');
                                 },
-                              )
-                            : null,
+                              ),
                         filled: true,
                         fillColor: Colors.transparent,
                         border: InputBorder.none,

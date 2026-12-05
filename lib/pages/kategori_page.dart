@@ -100,10 +100,12 @@ class _KategoriPageState extends State<KategoriPage> {
             }).toList();
 
             final visibleArtworks = allActive.where((artwork) {
-              final matchesCategory = _selectedCategory == 'Semua' ||
+              final matchesCategory =
+                  _selectedCategory == 'Semua' ||
                   artwork.category.toLowerCase() ==
                       _selectedCategory.toLowerCase();
-              final matchesSearch = query.isEmpty ||
+              final matchesSearch =
+                  query.isEmpty ||
                   artwork.title.toLowerCase().contains(query) ||
                   artwork.creator.toLowerCase().contains(query) ||
                   artwork.category.toLowerCase().contains(query);
@@ -136,11 +138,7 @@ class _KategoriPageState extends State<KategoriPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.explore_rounded,
-                          size: 13,
-                          color: primary,
-                        ),
+                        Icon(Icons.explore_rounded, size: 13, color: primary),
                         const SizedBox(width: 5),
                         Text(
                           'EKSPLORASI KARYA',
@@ -176,56 +174,48 @@ class _KategoriPageState extends State<KategoriPage> {
                   const SizedBox(height: 18),
 
                   // Search Bar
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFEDE9F8)),
-                          ),
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (value) =>
-                                setState(() => _searchQuery = value.trim()),
-                            decoration: InputDecoration(
-                              hintText: 'Cari kategori, karya, atau kreator...',
-                              hintStyle: const TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF9C97AD),
+                  Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFEDE9F8)),
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (value) =>
+                          setState(() => _searchQuery = value.trim()),
+                      decoration: InputDecoration(
+                        hintText: 'Cari kategori, karya, atau kreator...',
+                        hintStyle: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF9C97AD),
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: Color(0xFF7B768C),
+                          size: 20,
+                        ),
+                        suffixIcon: _searchQuery.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Hapus pencarian',
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
                               ),
-                              prefixIcon: const Icon(
-                                Icons.search_rounded,
-                                color: Color(0xFF7B768C),
-                                size: 20,
-                              ),
-                              suffixIcon: _searchQuery.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: 'Hapus pencarian',
-                                      icon: const Icon(
-                                        Icons.close_rounded,
-                                        size: 18,
-                                      ),
-                                      onPressed: () {
-                                        _searchController.clear();
-                                        setState(() => _searchQuery = '');
-                                      },
-                                    ),
-                              filled: true,
-                              fillColor: Colors.transparent,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 13,
-                              ),
-                            ),
-                          ),
+                        filled: true,
+                        fillColor: Colors.transparent,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 13,
                         ),
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 24),
 
@@ -293,22 +283,22 @@ class _KategoriPageState extends State<KategoriPage> {
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 1.48,
-                      ),
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 1.48,
+                          ),
                       itemBuilder: (context, index) {
                         final category = visibleCategories[index];
                         final count = category.name == 'Semua'
                             ? allActive.length
                             : allActive
-                                .where(
-                                  (artwork) =>
-                                      artwork.category.toLowerCase() ==
-                                      category.name.toLowerCase(),
-                                )
-                                .length;
+                                  .where(
+                                    (artwork) =>
+                                        artwork.category.toLowerCase() ==
+                                        category.name.toLowerCase(),
+                                  )
+                                  .length;
                         return _buildCategoryCard(category, count);
                       },
                     ),
@@ -395,11 +385,11 @@ class _KategoriPageState extends State<KategoriPage> {
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 14,
-                        childAspectRatio: 0.72,
-                      ),
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 14,
+                            childAspectRatio: 0.72,
+                          ),
                       itemBuilder: (context, index) => _buildArtworkCard(
                         context,
                         store,
@@ -505,8 +495,9 @@ class _KategoriPageState extends State<KategoriPage> {
                               ? null
                               : [
                                   BoxShadow(
-                                    color: category.accentColor
-                                        .withValues(alpha: 0.12),
+                                    color: category.accentColor.withValues(
+                                      alpha: 0.12,
+                                    ),
                                     blurRadius: 8,
                                     offset: const Offset(0, 3),
                                   ),
@@ -515,8 +506,9 @@ class _KategoriPageState extends State<KategoriPage> {
                         child: Icon(
                           category.icon,
                           size: 20,
-                          color:
-                              isSelected ? Colors.white : category.accentColor,
+                          color: isSelected
+                              ? Colors.white
+                              : category.accentColor,
                         ),
                       ),
                       if (isSelected)

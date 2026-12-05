@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../creart_store.dart';
+import 'buat_postingan_page.dart';
+import 'main_navigation.dart';
 
 class DetailPostinganPage extends StatefulWidget {
   final Artwork artwork;
@@ -18,6 +20,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
   final TextEditingController _commentController = TextEditingController();
   bool _isSendingComment = false;
   bool _isDeletingArtwork = false;
+  int _currentImageIndex = 0;
 
   @override
   void dispose() {
@@ -35,26 +38,37 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
       _commentController.clear();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mengirim komentar: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal mengirim komentar: $e')));
     } finally {
       if (mounted) setState(() => _isSendingComment = false);
     }
   }
 
+  Future<void> _editArtwork(Artwork artwork) async {
+    final user = FirebaseAuth.instance.currentUser;
+    final ownerUid = artwork.ownerUid.isNotEmpty
+        ? artwork.ownerUid
+        : (artwork.creatorUid ?? '');
+    if (user == null || ownerUid != user.uid) return;
+
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => BuatPostinganPage(artwork: artwork)),
+    );
+  }
+
   Future<void> _confirmDeleteArtwork(Artwork artwork) async {
+    if (_isDeletingArtwork) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
-          'Hapus karya?',
+          'Hapus Postingan?',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        content: Text(
-          '“${artwork.title}” akan dihapus dari karya aktif. Kamu yakin?',
-        ),
+        content: const Text('Apakah kamu yakin ingin menghapus postingan ini?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -63,28 +77,27 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFD14338),
+              backgroundColor: const Color(0xFF5B4BDB),
             ),
             child: const Text('Hapus'),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted || _isDeletingArtwork) return;
+    if (confirmed != true || !mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _isDeletingArtwork = true);
     try {
-      await _store.deleteOwnArtwork(artwork);
+      await _store.deleteArtworkByOwner(artwork);
       if (!mounted) return;
-      Navigator.of(context).pop();
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Karya berhasil dihapus.')),
+      Navigator.of(context).pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(builder: (_) => const MainNavigation()),
+        (_) => false,
       );
     } catch (error) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Gagal menghapus karya: $error')),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus postingan: $error')),
       );
     } finally {
       if (mounted) setState(() => _isDeletingArtwork = false);
@@ -96,8 +109,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
     required bool byAdmin,
   }) async {
     final reasonController = TextEditingController(
-      text:
-          'Komentar kamu dihapus oleh Admin karena tidak sesuai pedoman komunitas CreArt.',
+      text: 'Komentar kamu dihapus oleh Admin karena tidak sesuai pedoman komunitas CreArt.',
     );
 
     final confirmed = await showDialog<bool>(
@@ -154,9 +166,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
       await _store.deleteComment(
         comment: comment,
         byAdmin: byAdmin,
-        moderationReason: reason.isNotEmpty
-            ? reason
-            : 'Komentar kamu dihapus oleh Admin karena melanggar pedoman komunitas.',
+        moderationReason: reason.isNotEmpty ? reason : 'Komentar kamu dihapus oleh Admin karena melanggar pedoman komunitas.',
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -440,8 +450,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                             'reporterId': user.uid,
                             'reportedUserId': comment.authorUid,
                             'artworkId': artwork.id,
-                            'artworkTitle':
-                                '[Komentar] ${artwork.title}',
+                            'artworkTitle': '[Komentar] ${artwork.title}',
                             'reason': selectedReason,
                             'description': fullDesc,
                             'status': 'pending',
@@ -498,6 +507,12 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
               orElse: () => widget.artwork,
             ) ??
             widget.artwork;
+        final imageUrls = artwork.imageUrls.isNotEmpty
+            ? artwork.imageUrls
+            : (artwork.imageUrl == null ? <String>[] : [artwork.imageUrl!]);
+        final currentImageIndex = imageUrls.isEmpty
+            ? 0
+            : _currentImageIndex.clamp(0, imageUrls.length - 1).toInt();
 
         final isUnderReview = artwork.status == 'under_review';
         final isAdmin = _store.isCurrentUserAdmin;
@@ -505,7 +520,11 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
         final targetUid = artwork.ownerUid.isNotEmpty
             ? artwork.ownerUid
             : (artwork.creatorUid ?? '');
-        final isOwnArtwork = targetUid == _store.currentUserId;
+        final isOwnArtwork =
+            targetUid.isNotEmpty &&
+            targetUid == FirebaseAuth.instance.currentUser?.uid;
+        final compactOwnerActions =
+            isOwnArtwork && MediaQuery.sizeOf(context).width < 420;
         final isFollowing = _store.isFollowing(targetUid);
 
         return Scaffold(
@@ -571,7 +590,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
               ),
               if (isOwnArtwork)
                 IconButton(
-                  tooltip: 'Hapus karya',
+                  tooltip: 'Hapus Postingan',
                   icon: const Icon(
                     Icons.delete_outline_rounded,
                     color: Color(0xFFD14338),
@@ -618,9 +637,25 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (artwork.imageUrl != null)
+                      if (imageUrls.length > 1)
+                        PageView.builder(
+                          key: ValueKey('${artwork.id}:${imageUrls.join('|')}'),
+                          itemCount: imageUrls.length,
+                          onPageChanged: (index) {
+                            setState(() => _currentImageIndex = index);
+                          },
+                          itemBuilder: (context, index) => Image.network(
+                            imageUrls[index],
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                            errorBuilder: (_, _, _) =>
+                                _buildPlaceholder(context, artwork),
+                          ),
+                        )
+                      else if (imageUrls.isNotEmpty)
                         Image.network(
-                          artwork.imageUrl!,
+                          imageUrls.first,
                           fit: BoxFit.cover,
                           width: double.infinity,
                           height: double.infinity,
@@ -629,46 +664,32 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                         )
                       else
                         _buildPlaceholder(context, artwork),
-                      Positioned(
-                        right: 12,
-                        bottom: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x1A000000),
-                                blurRadius: 8,
-                                offset: Offset(0, 2),
+                      if (imageUrls.length > 1)
+                        Positioned(
+                          bottom: 12,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
                               ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.remove_red_eye_outlined,
-                                size: 15,
-                                color: primary,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              const SizedBox(width: 5),
-                              Text(
-                                '${artwork.likes + 12}',
+                              child: Text(
+                                '${currentImageIndex + 1} / ${imageUrls.length}',
                                 style: const TextStyle(
+                                  color: Colors.white,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF1E1B3A),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -885,7 +906,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                 ),
                 const SizedBox(height: 16),
 
-                // Baris Pill Aksi: Apresiasi, Simpan, Bagikan
+                // Baris Pill Aksi: Apresiasi, Simpan, Edit, Bagikan
                 Row(
                   children: [
                     _buildPillAction(
@@ -897,6 +918,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                       fgColor: const Color(0xFFD6336C),
                       borderColor: Colors.transparent,
                       onTap: () => _store.toggleLike(artwork),
+                      compact: compactOwnerActions,
                     ),
                     const SizedBox(width: 8),
                     _buildPillAction(
@@ -910,7 +932,20 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                       fgColor: primary,
                       borderColor: const Color(0xFFEDE9F8),
                       onTap: () => _store.toggleSave(artwork),
+                      compact: compactOwnerActions,
                     ),
+                    if (isOwnArtwork) ...[
+                      const SizedBox(width: 6),
+                      _buildPillAction(
+                        icon: Icons.edit_outlined,
+                        label: 'Edit',
+                        bgColor: Colors.white,
+                        fgColor: primary,
+                        borderColor: const Color(0xFFEDE9F8),
+                        onTap: () => _editArtwork(artwork),
+                        compact: compactOwnerActions,
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     _buildPillAction(
                       icon: Icons.share_outlined,
@@ -925,6 +960,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
                           ),
                         );
                       },
+                      compact: compactOwnerActions,
                     ),
                   ],
                 ),
@@ -1238,6 +1274,7 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
     required Color fgColor,
     required Color borderColor,
     required VoidCallback onTap,
+    bool compact = false,
   }) {
     return Expanded(
       child: Material(
@@ -1247,30 +1284,51 @@ class _DetailPostinganPageState extends State<DetailPostinganPage> {
           borderRadius: BorderRadius.circular(24),
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            padding: EdgeInsets.symmetric(
+              vertical: compact ? 7 : 10,
+              horizontal: compact ? 2 : 8,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: borderColor),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 16, color: fgColor),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: fgColor,
-                    ),
+            child: compact
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 15, color: fgColor),
+                      const SizedBox(height: 2),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: fgColor,
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 16, color: fgColor),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: fgColor,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

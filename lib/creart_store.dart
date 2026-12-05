@@ -16,6 +16,7 @@ class Artwork {
   final String category;
   final String description;
   final String? imageUrl;
+  final List<String> imageUrls;
   final Color color1;
   final Color color2;
   final DateTime createdAt;
@@ -36,6 +37,7 @@ class Artwork {
     required this.category,
     required this.description,
     this.imageUrl,
+    List<String> imageUrls = const [],
     this.color1 = const Color(0xFFE9DDFB),
     this.color2 = const Color(0xFFF3C7A7),
     this.likes = 0,
@@ -48,6 +50,7 @@ class Artwork {
   }) : creatorUid = creatorUid ?? (ownerUid.isNotEmpty ? ownerUid : null),
        savedBy = List<String>.from(savedBy),
        likedBy = List<String>.from(likedBy),
+       imageUrls = List<String>.from(imageUrls),
        createdAt = createdAt ?? DateTime.now();
 
   Map<String, dynamic> toMap() {
@@ -58,7 +61,10 @@ class Artwork {
       'creator': creator,
       'category': category,
       'description': description,
-      'imageUrl': imageUrl,
+      'imageUrl': imageUrl ?? (imageUrls.isNotEmpty ? imageUrls.first : null),
+      'imageUrls': imageUrls.isNotEmpty
+          ? imageUrls
+          : (imageUrl == null ? <String>[] : [imageUrl!]),
       'color1': color1.toARGB32(),
       'color2': color2.toARGB32(),
       'likes': likes,
@@ -76,6 +82,13 @@ class Artwork {
   }) {
     final ts = data['createdAt'];
     final rawImageUrl = data['imageUrl'];
+    final rawImageUrls = data['imageUrls'];
+    final imageUrls = rawImageUrls is List
+        ? rawImageUrls.whereType<String>().where((url) => url.isNotEmpty).toList()
+        : <String>[];
+    if (imageUrls.isEmpty && rawImageUrl is String && rawImageUrl.isNotEmpty) {
+      imageUrls.add(rawImageUrl);
+    }
     final rawSavedBy = data['savedBy'];
     final savedBy = rawSavedBy is List
         ? rawSavedBy.whereType<String>().toList()
@@ -99,9 +112,12 @@ class Artwork {
       creator: data['creator'] ?? '',
       category: data['category'] ?? 'Lainnya',
       description: data['description'] ?? '',
-      imageUrl: (rawImageUrl is String && rawImageUrl.isNotEmpty)
-          ? rawImageUrl
-          : null,
+      imageUrl: imageUrls.isNotEmpty
+          ? imageUrls.first
+          : (rawImageUrl is String && rawImageUrl.isNotEmpty
+                ? rawImageUrl
+                : null),
+      imageUrls: imageUrls,
       color1: Color(data['color1'] ?? 0xFFE9DDFB),
       color2: Color(data['color2'] ?? 0xFFF3C7A7),
       likes: data['likes'] ?? 0,
@@ -505,8 +521,8 @@ class CreArtStore extends ChangeNotifier {
     required String title,
     required String description,
     required String category,
-    Uint8List? imageBytes,
-    String? imageName,
+    required List<Uint8List> imageBytes,
+    required List<String> imageNames,
   }) async {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
@@ -517,13 +533,10 @@ class CreArtStore extends ChangeNotifier {
       throw Exception(postingRestrictionMessage);
     }
 
-    String? uploadedImageUrl;
-    if (imageBytes != null) {
-      uploadedImageUrl = await _uploadToCloudinary(
-        imageBytes,
-        fileName: imageName ?? 'artwork.jpg',
-      );
-    }
+    final uploadedImageUrls = await _uploadArtworkImages(
+      imageBytes,
+      imageNames,
+    );
 
     final newArt = Artwork(
       id: '',
@@ -535,11 +548,126 @@ class CreArtStore extends ChangeNotifier {
           : (currentUser.displayName ?? 'Kreator'),
       category: category,
       description: description,
-      imageUrl: uploadedImageUrl,
+      imageUrl: uploadedImageUrls.isNotEmpty ? uploadedImageUrls.first : null,
+      imageUrls: uploadedImageUrls,
       status: 'aktif',
     );
 
     await _artworksRef.add(newArt.toMap());
+  }
+
+  Future<void> updateArtwork({
+    required Artwork artwork,
+    required String title,
+    required String description,
+    required String category,
+    required List<String> removedImageUrls,
+    required List<Uint8List> imageBytes,
+    required List<String> imageNames,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Tidak ada pengguna yang masuk.');
+
+    final artworkRef = _artworksRef.doc(artwork.id);
+    final currentSnapshot = await artworkRef.get();
+    final currentData = currentSnapshot.data();
+    if (!currentSnapshot.exists ||
+        currentData == null ||
+        _artworkOwnerUid(currentData) != user.uid) {
+      throw StateError(
+        'Kamu tidak memiliki izin untuk mengubah postingan ini.',
+      );
+    }
+
+    final uploadedImageUrls = await _uploadArtworkImages(
+      imageBytes,
+      imageNames,
+    );
+    final removedImageUrlSet = removedImageUrls.toSet();
+
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(artworkRef);
+      final data = snapshot.data();
+      if (!snapshot.exists ||
+          data == null ||
+          _artworkOwnerUid(data) != user.uid) {
+        throw StateError(
+          'Kamu tidak memiliki izin untuk mengubah postingan ini.',
+        );
+      }
+
+      final imageUrls = _artworkImageUrls(data)
+          .where((url) => !removedImageUrlSet.contains(url))
+          .followedBy(uploadedImageUrls)
+          .toList();
+      transaction.update(artworkRef, {
+        'title': title,
+        'description': description,
+        'category': category,
+        'imageUrls': imageUrls,
+        'imageUrl': imageUrls.isNotEmpty ? imageUrls.first : null,
+      });
+    });
+  }
+
+  Future<List<String>> _uploadArtworkImages(
+    List<Uint8List> imageBytes,
+    List<String> imageNames,
+  ) async {
+    if (imageBytes.length != imageNames.length) {
+      throw ArgumentError('Data gambar tidak lengkap.');
+    }
+
+    final imageUrls = <String>[];
+    for (var index = 0; index < imageBytes.length; index++) {
+      imageUrls.add(
+        await _uploadToCloudinary(
+          imageBytes[index],
+          fileName: imageNames[index],
+        ),
+      );
+    }
+    return imageUrls;
+  }
+
+  Future<void> deleteArtworkByOwner(Artwork artwork) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Tidak ada pengguna yang masuk.');
+
+    final artworkRef = _artworksRef.doc(artwork.id);
+    await FirebaseFirestore.instance.runTransaction((transaction) async {
+      final snapshot = await transaction.get(artworkRef);
+      final data = snapshot.data();
+      if (!snapshot.exists ||
+          data == null ||
+          _artworkOwnerUid(data) != user.uid) {
+        throw StateError(
+          'Kamu tidak memiliki izin untuk menghapus postingan ini.',
+        );
+      }
+
+      transaction.delete(artworkRef);
+    });
+  }
+
+  String _artworkOwnerUid(Map<String, dynamic> data) {
+    final ownerUid = data['ownerUid'];
+    if (ownerUid is String && ownerUid.isNotEmpty) return ownerUid;
+
+    final creatorUid = data['creatorUid'];
+    return creatorUid is String ? creatorUid : '';
+  }
+
+  List<String> _artworkImageUrls(Map<String, dynamic> data) {
+    final rawImageUrls = data['imageUrls'];
+    final imageUrls = rawImageUrls is List
+        ? rawImageUrls.whereType<String>().where((url) => url.isNotEmpty).toList()
+        : <String>[];
+    if (imageUrls.isEmpty) {
+      final imageUrl = data['imageUrl'];
+      if (imageUrl is String && imageUrl.isNotEmpty) imageUrls.add(imageUrl);
+    }
+    return imageUrls;
   }
 
   Future<void> toggleLike(Artwork artwork) async {
@@ -873,6 +1001,7 @@ class CreArtStore extends ChangeNotifier {
       category: artwork.category,
       description: artwork.description,
       imageUrl: artwork.imageUrl,
+      imageUrls: artwork.imageUrls,
       color1: artwork.color1,
       color2: artwork.color2,
       likes: artwork.likes,

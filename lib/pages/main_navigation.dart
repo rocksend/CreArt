@@ -17,7 +17,7 @@ class _MainNavigationState extends State<MainNavigation> {
   int _selectedIndex = 0;
 
   late final List<Widget> _pages = [
-    BerandaPage(onProfileTap: () => _onItemTapped(3)),
+    BerandaPage(onOpenProfile: () => _onItemTapped(3)),
     const KategoriPage(),
     const BuatPostinganPage(),
     const ProfilPage(),
@@ -33,10 +33,7 @@ class _MainNavigationState extends State<MainNavigation> {
     final primary = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _pages,
-      ),
+      body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,

@@ -6,6 +6,7 @@ import '../auth_service.dart';
 import '../creart_store.dart';
 import 'detail_postingan_page.dart';
 import 'edit_profil_page.dart';
+import 'notifikasi_page.dart';
 
 class ProfilPage extends StatefulWidget {
   const ProfilPage({super.key});
@@ -113,9 +114,8 @@ class _ProfilPageState extends State<ProfilPage> {
 
   void _showSignOutError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -159,6 +159,39 @@ class _ProfilPageState extends State<ProfilPage> {
                 color: Color(0xFF1E1B3A),
               ),
             ),
+            actions: [
+              Stack(
+                children: [
+                  IconButton(
+                    icon: const Icon(
+                      Icons.notifications_none_rounded,
+                      color: Color(0xFF2D2847),
+                    ),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const NotifikasiPage(),
+                        ),
+                      );
+                    },
+                  ),
+                  if (store.unreadNotificationsCount > 0)
+                    Positioned(
+                      right: 11,
+                      top: 11,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFE95D8E),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 32),
@@ -501,11 +534,8 @@ class _ProfilPageState extends State<ProfilPage> {
                           mainAxisSpacing: 14,
                           childAspectRatio: 0.72,
                         ),
-                    itemBuilder: (context, index) => _buildArtworkCard(
-                      context,
-                      store,
-                      shownArtworks[index],
-                    ),
+                    itemBuilder: (context, index) =>
+                        _buildArtworkCard(context, store, shownArtworks[index]),
                   ),
                 ),
 
